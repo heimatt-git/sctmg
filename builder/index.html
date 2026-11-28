@@ -397,6 +397,7 @@ button.group-h[aria-expanded="false"]>span:first-child::before{content:"▸ "}
       <label><input type="radio" name="fmode" id="fmode-sum" value="sum" checked><span><b>Résumé</b>Pour partager : faction, budget, cartes, unités et upgrades.</span></label>
       <label><input type="radio" name="fmode" id="fmode-det" value="detail"><span><b>Aide de jeu</b>Le résumé plus les stats, armes et capacités de chaque unité et carte.</span></label>
       <label><input type="radio" name="fmode" id="fmode-cards" value="cards"><span><b>Cartes de référence</b>Une carte 63 × 88 mm par unité, avec tes upgrades. 9 par page A4, à découper.</span></label>
+      <label><input type="radio" name="fmode" id="fmode-activ" value="activ"><span><b>Fiche d’activation</b>Pour jouer : par unité et par phase, ce qu’elle peut faire, cartes comprises. A4 paysage, 1 à 2 pages.</span></label>
     </div>
     <label class="up" style="margin-top:4px" id="fopt-plan-l"><input type="checkbox" id="fopt-plan">Ajouter le plan de jeu (pages en plus)</label>
     <span class="tags" id="fov-cinfo" hidden></span>
@@ -2299,6 +2300,159 @@ function isVirusF(F){return !!(F&&F.abilities&&F.abilities.INFESTATION);}
 function creepOk(F,cc){return isVirusF(F)?!!(cc&&cc.virus):!(cc&&cc.virus);}
 STRUCT_NOTE.HOSTILE_INCUBATION={u:'Infested_Missile_Turret',t:'<b>Infested Missile Turret : quand elle fonctionne.</b> Pose-la avec Hostile Incubation pendant l’activation d’une de tes unités déjà sur la table (une carte demande une unité active sur la table, FAQ), au GROUND LEVEL, à plus de 10" des ennemis, et seulement si tu n’en as pas déjà une. <b>Le round de la pose, elle est inactive</b> (sauf Structure). Ensuite : Detection à 8", source de Creep à 6", tir automatique sur un volant qui finit son activation à 14" (Ocular Overwatch), propagation d’INFESTATION. Elle ne contrôle jamais de marqueur.'};
 STRUCT_NOTE.ASHES_OF_THE_UED={t:'<b>Ashes of the UED.</b> Les unités infestées (Infested Goliath, Infested Siege Tank) paient en BM les capacités qui coûtent des CP sur leur carte Terran, et ne peuvent jamais être BURROWED.'};
+
+
+/* ---------- v19 : fiche d'activation (mode de la fenêtre Fiche) ---------- */
+/* ---------- Fiche d'activation : une ligne par unité, une colonne par phase (A4 paysage, texte FR complet) ---------- */
+function activDoc(L, DB, TR){
+  const R = DB.races[L.race]; if (!R) return null;
+  const RES = R.resource, PH = ['MOVEMENT','ASSAULT','COMBAT'], COLS = ['MOVEMENT','ASSAULT','COMBAT','REACTION','ANY'];
+  const COLT = {MOVEMENT:'Mouvement', ASSAULT:'Assaut', COMBAT:'Combat', REACTION:'Réactions (tour adverse)', ANY:'Toute phase / permanent'};
+  const E = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const SM = new Set(['IN','OF','THE','A','AN','TO','FOR','AND','OR','ON','AT']);
+  const nm = (k, o) => { const d = o && o.display_name; if (d) return d; const t = String(k).replace(/_/g, ' ');
+    if (t !== t.toUpperCase()) return t; return t.split(' ').map((w, i) => (SM.has(w) && i) ? w.toLowerCase() : w.charAt(0) + w.slice(1).toLowerCase()).join(' '); };
+  const fr = t => (TR && TR[t]) || t || '';
+  const cost = (a, card) => { const c = a.cost, n = c ? Object.values(c)[0] : 0, r = c ? Object.keys(c)[0] : RES;
+    if (card) return `(carte ${card}${n ? ', ' + n + ' ' + r : ''})`;
+    return n ? `(${n} ${r})` : (c != null || a.type === 'ACTIVE' || a.type === 'REACTION' ? '(gratuit)' : ''); };
+  const once = a => /Once per Game/i.test((a.restriction || '') + ' ' + (a.text || '')) ? ' <span class="once">☐ 1×/partie</span>' : '';
+  const col = a => a.type === 'REACTION' ? 'REACTION' : (PH.includes(a.phase) ? a.phase : 'ANY');
+  const KWR = /\b(?:[A-Z][A-Z'\-]{2,})(?: [A-Z][A-Z'\-]{1,})*(?: ?\([^)]{1,12}\))?(?: \d\+)?/g;
+  const hk = t => E(t).replace(KWR, m => '<b class="k">' + m + '</b>');
+  const BADGE = {ACTIVE:['act','ACT'], REACTION:['rea','RÉA'], PASSIVE:['pas','PAS']};
+  const COMMON = new Map(), NOTES = [];
+  const ref = (key, a) => { const id = key + '|' + (a.text || ''); if (!COMMON.has(id)) return null; let n = COMMON.get(id); if (n == null){ NOTES.push([key, a]); n = NOTES.length; COMMON.set(id, n); } return n; };
+  const item = (name, a, card, key) => {
+    const [cl, lb] = BADGE[a.type] || BADGE.PASSIVE;
+    if (key === 'DEVASTATING_CHARGE'){ const m = String(a.text || '').match(/IMPACT ?\(\d+\) ?\d\+/);
+      return `<div class="ab ${cl}"><span class="bd ${cl}">${lb}</span><b class="n">${E(name)}</b> — après une charge réussie : ${m ? hk(m[0]) : hk(fr(a.text))}</div>`; }
+    const n = key ? ref(key, a) : null;
+    return `<div class="ab ${cl}"><span class="bd ${cl}">${lb}</span><b class="n">${E(name)}</b> <span class="c">${E(cost(a, card))}</span>${once(a)} — ${n ? `<span class="see">voir rappel ${n}</span>` : hk(fr(a.text))}</div>`;
+  };
+  const wline = (name, w) => { const sd = w.s_dice; let st = w.surge_type; st = Array.isArray(st) ? st.join('/') : st; const kw = (w.keywords || []).join(', ');
+    const rng = w.rng === 'E' ? 'contact' : w.rng + '"';
+    return `<div class="wp">⚔ <b>${E(name)}</b> ${E(rng)} · ${E(w.target)} · ${E(w.roa)}D ${E(w.hit)}${sd ? ' · Surge ' + E(st) + ' ' + E(sd) : ''} · dég. ${E(w.dmg)}${kw ? ' · ' + E(kw) : ''}</div>`; };
+  /* cartes de la liste */
+  const cards = []; const fk = L.faction && R.faction_cards[L.faction] ? L.faction : null;
+  if (fk) cards.push([fk, R.faction_cards[fk]]);
+  const creeps = Array.isArray(L.creep) ? L.creep : (L.creep ? [L.creep] : []);
+  creeps.forEach(k => { const c = (R.creep_cards || {})[k]; if (c) cards.push([k, c]); });
+  [...new Set(L.tactical || [])].forEach(k => { const c = R.tactical_cards[k]; if (c) cards.push([k, c]); });
+  const TAGW = 'Ground|Mechanical|Biological|Zergling|Zerg|Support|Light|Armoured|Psionic|Flying|Terran|Protoss|Roach|Infested';
+  const restr = t => { const tags = new Set(), re = new RegExp('(?:active|Friendly)[, ]+(?:non-Unique )?((?:(?:Unengaged|' + TAGW + ')[, ]+)*)Unit', 'g'); let m;
+    while ((m = re.exec(t))) (m[1].match(new RegExp(TAGW, 'g')) || []).forEach(w => tags.add(w)); return tags; };
+  /* unités regroupées par type et effectif (variantes A, B…) */
+  const units = [];
+  (L.units || []).forEach(e => { const U = R.units[e.key]; if (!U) return; const ups = (e.upgrades || []).slice();
+    const ex = units.find(u => u.key === e.key && u.models === e.models); if (ex){ ex.vars.push(ups); return; }
+    units.push({key:e.key, U, models:e.models, vars:[ups]}); });
+  units.forEach(u => { const dv = []; u.vars.forEach(v => { const s = v.slice().sort().join(','); if (!dv.some(x => x.slice().sort().join(',') === s)) dv.push(v); });
+    u.n = u.vars.length; u.dv = dv; u.ups = [...new Set([].concat(...u.vars))]; u.lab = {};
+    if (dv.length > 1) u.ups.forEach(k => { const Ls = dv.map((v, i) => v.includes(k) ? String.fromCharCode(65 + i) : null).filter(Boolean); if (Ls.length < dv.length) u.lab[k] = ' (' + Ls.join('+') + ')'; }); });
+  const match = (u, tags) => { const ct = new Set(u.U.combat_tags || []), ft = new Set(u.U.faction_tags || []);
+    for (const t of tags){ if (t === 'Support'){ if (u.U.army_slot !== 'SUPPORT') return false; }
+      else if (t === 'Zergling' || t === 'Roach'){ if (!u.key.includes(t)) return false; }
+      else if (['Zerg','Terran','Protoss'].includes(t)){ if (!ft.has(t)) return false; }
+      else if (!ct.has(t)) return false; }
+    return true; };
+  const general = {}, attach = units.map(() => ({})); COLS.forEach(c => { general[c] = []; attach.forEach(x => x[c] = []); });
+  const grp = new Map();
+  cards.forEach(([k, c]) => Object.entries(c.abilities || {}).forEach(([ak, a]) => { if (/^During Army Building/.test(a.text || '')) return;
+    const id = ak + '|' + (a.text || ''); if (!grp.has(id)) grp.set(id, [ak, a, []]); grp.get(id)[2].push(nm(k, c)); }));
+  grp.forEach(([ak, a, cns]) => { const cn = cns.join(' ou '), tags = restr(a.text || ''); tags.delete('Unengaged');
+    const tgt = tags.size ? units.map((u, i) => match(u, tags) ? i : -1).filter(i => i >= 0) : [];
+    if (tags.size && tgt.length && tgt.length <= Math.max(1, Math.floor(units.length / 2))) tgt.forEach(i => attach[i][col(a)].push(item(nm(ak, a), a, cn)));
+    else general[col(a)].push(item(nm(ak, a), a, cn).replace('</b>', '</b>' + (tags.size ? ` <span class="c">[${[...tags].sort().join(', ')}]</span>` : '')));
+  });
+  /* capacités identiques sur plusieurs unités : texte une seule fois en bas */
+  const cnt = new Map();
+  units.forEach(u => Object.entries(u.U.abilities || {}).forEach(([ak, a]) => { if (ak === 'DEVASTATING_CHARGE') return; const id = ak + '|' + (a.text || ''); if (!cnt.has(id)) cnt.set(id, new Set()); cnt.get(id).add(u.key); }));
+  cnt.forEach((ks, id) => { if (ks.size >= 2) COMMON.set(id, null); });
+  const rows = units.map((u, i) => {
+    const U = u.U, cells = {}; COLS.forEach(c => cells[c] = []);
+    const repl = {}, added = [];
+    u.ups.forEach(k => { const up = (U.upgrades || {})[k] || {}; if (up.upgrade_kind === 'WEAPON_REPLACEMENT') (repl[up.for_weapon] = repl[up.for_weapon] || []).push([k, up]); if (up.upgrade_kind === 'WEAPON_ADDED') added.push([k, up]); });
+    Object.entries(U.weapons || {}).forEach(([wk, w]) => { if (w.requires_upgrade && !u.ups.includes(w.requires_upgrade)) return;
+      const ph = PH.includes(w.phase) ? w.phase : 'ANY'; cells[ph].push(wline(nm(wk), w));
+      (repl[wk] || []).forEach(([k, up]) => cells[ph].push(wline(nm(k, up) + (u.lab[k] || '') + ' (remplace ' + nm(wk) + (up.specialist ? ', 1 figurine' : '') + ')', up.weapon_replacement || {}))); });
+    added.forEach(([k, up]) => { const ph = PH.includes(up.phase) ? up.phase : 'COMBAT'; cells[ph].push(wline(nm(k, up) + (u.lab[k] || '') + ' (ajoutée)', up.weapon_added || {})); });
+    Object.entries(U.abilities || {}).forEach(([ak, a]) => cells[col(a)].push(item(nm(ak, a), a, null, ak)));
+    u.ups.forEach(k => { const up = (U.upgrades || {})[k] || {}; if (up.upgrade_kind === 'ABILITY') cells[col(up)].push(item(nm(k, up) + (u.lab[k] || ''), up)); });
+    COLS.forEach(c => cells[c] = cells[c].concat(attach[i][c]));
+    const comp = (U.composition_options || []).find(x => x.models === u.models) || (U.composition_options || [])[0] || {};
+    const vars = u.dv.length > 1 ? u.dv.map((v, j) => `<span class="var">${String.fromCharCode(65 + j)} : ${E(v.filter(k => u.lab[k]).map(k => nm(k, (U.upgrades || {})[k])).join(', ') || 'sans option')}</span>`).join('') : '';
+    return `<tr class="${i % 2 ? 'z' : ''}"><td class="un"><b class="un1">${E(nm(u.key, U))}</b>${u.n > 1 ? '×' + u.n : ''}<br>${vars}<span class="c">${E(u.models)} fig. · supply ${E(comp.supply_value)}</span></td>${COLS.map(c => `<td>${cells[c].join('') || '<span class="e">—</span>'}</td>`).join('')}</tr>`;
+  });
+  const gen = COLS.map(c => `<td>${general[c].join('') || '<span class="e">—</span>'}</td>`).join('');
+  const fac = fk ? nm(fk, R.faction_cards[fk]) : '';
+  const notes = NOTES.length ? `<div class="notes"><div style="column-span:all"><b>Rappels communs</b> (capacités identiques sur plusieurs unités)</div>${NOTES.map(([k, a], j) => `<div><b>${j + 1}. ${E(nm(k, a))}</b> — ${hk(fr(a.text))}</div>`).join('')}</div>` : '';
+  const css = `*{box-sizing:border-box}.asheet{font:6.5pt/1.22 Helvetica,Arial,sans-serif;color:#1d1a22;background:#fff}
+.asheet h1{font-size:12pt;margin:0 0 1px}.asheet .sub{font-size:7.2pt;color:#555;margin-bottom:4px}.asheet .sub>span{display:inline-block;margin-right:8px}
+.asheet table{width:100%;border-collapse:collapse;table-layout:fixed}
+.asheet th{background:#2b2236;color:#fff;font-size:7.6pt;text-align:left;padding:3px 4px}
+.asheet th.h-movement{background:#2e7d4f}.asheet th.h-assault{background:#b3261e}.asheet th.h-combat{background:#6a2c86}.asheet th.h-reaction{background:#c4600f}.asheet th.h-any{background:#5f6368}
+.asheet table,.asheet td{font:inherit}.asheet td{border:1px solid #d9d2df;vertical-align:top;padding:2px 3px}
+.asheet tr{break-inside:avoid;page-break-inside:avoid}.asheet thead{display:table-header-group}
+.asheet tbody tr td{border-top:1.6px solid #6d5c7e}.asheet tr.z td{background:#faf8fc}
+.asheet td.un{background:#efe8f5}.asheet .un1{font-size:8pt;display:block}
+.asheet .ab{margin:0 0 2px}.asheet .ab.pas{color:#4a4650}
+.asheet .bd{display:inline-block;font-size:5.4pt;font-weight:700;border-radius:2px;padding:0 2px;margin-right:3px;vertical-align:1px;color:#fff}
+.asheet .bd.act{background:#1f5fae}.asheet .bd.rea{background:#c4600f}.asheet .bd.pas{background:#8d8796}
+.asheet .n{font-size:7pt;color:#000}.asheet .k{font-weight:700;color:#2b2236}
+.asheet .wp{margin:0 0 2px;padding:1px 3px;border-left:2px solid #3a2f66;background:#f1eef8;color:#2a2050}
+.asheet .c{color:#8a3b1c;font-family:monospace;font-size:6.4pt}.asheet .var{display:block;font-size:6pt;color:#4a4650}
+.asheet .once{color:#b00;font-weight:700}.asheet .see{color:#777;font-style:italic}.asheet .e{color:#bbb}
+.asheet tr.gen td{background:#fbf6ea}
+.asheet .notes{margin-top:4px;column-count:2;column-gap:12px;font-size:6.6pt;border-top:1.6px solid #6d5c7e;padding-top:3px}.asheet .notes div{break-inside:avoid;margin:0 0 2px}
+*{-webkit-print-color-adjust:exact;print-color-adjust:exact}`;
+  const html = `<div class="asheet"><h1>${E(L.name || 'Ma liste')} · fiche d’activation</h1>
+<div class="sub"><span>${E(fac)} · ${E(RES)} par round</span><span><span class="bd act">ACT</span>capacité à activer</span><span><span class="bd rea">RÉA</span>réaction (tour adverse)</span><span><span class="bd pas">PAS</span>passive, automatique</span><span>⚔ arme</span><span>(coût)</span><span class="once">☐ 1×/partie</span></div>
+<table><colgroup><col style="width:8%"><col style="width:24%"><col style="width:28%"><col style="width:12%"><col style="width:14%"><col style="width:14%"></colgroup>
+<thead><tr><th>Unité</th>${COLS.map(c => `<th class="h-${c.toLowerCase()}">${COLT[c]}</th>`).join('')}</tr></thead><tbody>
+${rows.join('')}<tr class="gen"><td class="un"><b>Cartes</b><br><span class="c">n’importe quelle unité</span></td>${gen}</tr></tbody></table>${notes}</div>`;
+  return {css, html, units:units.length};
+}
+function activPrint(L, DB, TR){
+  const d = activDoc(L, DB, TR); if (!d) return false;
+  let st = document.getElementById('activ-print-css'); if (!st){ st = document.createElement('style'); st.id = 'activ-print-css'; document.head.appendChild(st); }
+  st.textContent = `#activZone{display:none}@media print{@page{size:A4 landscape;margin:7mm}:root,html,body{background:#fff!important;background-image:none!important;color-scheme:light!important;padding:0!important;margin:0!important}body::before,body::after{display:none!important;content:none!important}body>*:not(#activZone){display:none!important}#activZone{display:block!important}}`;
+  let z = document.getElementById('activZone'); if (z) z.remove();
+  z = document.createElement('div'); z.id = 'activZone'; const r = z.attachShadow({mode:'open'}); r.innerHTML = `<style>${d.css}</style>${d.html}`; document.body.appendChild(z);
+  const done = () => { const x = document.getElementById('activZone'); if (x) x.remove(); window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  setTimeout(() => { try { window.print(); } catch(e){ done(); } }, 60);
+  return true;
+}
+/* aperçu dans un conteneur (shadow DOM, réduit à la largeur disponible) */
+function activPreview(box, L, DB, TR){
+  const d = activDoc(L, DB, TR); box.innerHTML = ''; if (!d){ box.textContent = 'Liste vide.'; return; }
+  const h = document.createElement('div'); h.style.cssText = 'all:initial;display:block'; const r = h.attachShadow({mode:'open'});
+  r.innerHTML = `<style>${d.css}.asheet{width:1080px;padding:12px;box-shadow:0 1px 4px rgb(0 0 0 / .2);transform-origin:0 0}</style>${d.html}`; box.appendChild(h);
+  const fit = () => { const s = r.querySelector('.asheet'); const w = box.clientWidth - 4; const z = Math.min(1, w / 1080); s.style.zoom = z; };
+  fit(); return fit;
+}
+
+const ACT_TR=(()=>{try{return JSON.parse(document.getElementById('tr-all').textContent);}catch(e){return {};}})();
+function activList(){syncSlots();const r=state.race,s=curSlot();const f=slotFile(r,s);f.name=s.name;return f;}
+let activFit=null;
+function activUI(on){
+  ['fov-pdf','fov-png'].forEach(id=>{const b=document.getElementById(id);if(b)b.hidden=on;});
+  ['fopt-plan-l','fov-opts','fov-cinfo'].forEach(id=>{const b=document.getElementById(id);if(b&&on)b.hidden=true;});
+  const pg=document.getElementById('fov-pages');if(pg&&on)pg.textContent='';
+  if(on){const L=activList();const box=document.getElementById('fov-prev');const m=document.getElementById('fov-msg');m.className='msg';m.textContent=L.units.length?'A4 paysage, 1 à 2 pages.':'Ajoute des unités à ta liste d’abord.';activFit=activPreview(box,L,DB,ACT_TR);}
+  else activFit=null;}
+window.addEventListener('resize',()=>{try{if(activFit)activFit();}catch(e){}});
+document.addEventListener('change',ev=>{const t=ev.target;if(!t||t.name!=='fmode')return;
+  if(t.value==='activ'){ev.stopImmediatePropagation();activUI(true);}else activUI(false);},true);
+document.addEventListener('click',ev=>{
+  const f=ev.target.closest&&ev.target.closest('[data-act="fiche"]');
+  if(f){const r=document.getElementById('fmode-activ');if(r&&r.checked){r.checked=false;document.getElementById('fmode-sum').checked=true;activUI(false);}return;}
+  const p=ev.target.closest&&ev.target.closest('#fov-print');
+  if(p){const r=document.getElementById('fmode-activ');if(r&&r.checked){ev.stopImmediatePropagation();ev.preventDefault();const L=activList();const m=document.getElementById('fov-msg');
+    if(!L.units.length){m.className='msg err';m.textContent='Ajoute des unités à ta liste d’abord.';return;}
+    m.className='msg';m.textContent='Dans la fenêtre d’impression, choisis « Enregistrer au format PDF » pour un PDF.';activPrint(L,DB,ACT_TR);}}
+},true);
 
 render();
 })();
