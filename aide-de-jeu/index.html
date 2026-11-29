@@ -4718,6 +4718,14 @@ function render(){
   tableHook();
 }
 
+
+/* téléphone, mode simplifié : le bandeau déplié se replie tout seul dès qu'on fait défiler la page */
+let hudY0 = null;
+addEventListener('scroll', () => {
+  if (!U.hudOpen || document.documentElement.getAttribute('data-mode') !== 'simple' || !matchMedia('(max-width:700px)').matches){ hudY0 = null; return; }
+  if (hudY0 === null){ hudY0 = scrollY; return; }
+  if (Math.abs(scrollY - hudY0) > 40){ U.hudOpen = false; hudY0 = null; saveU(); renderHud(); }
+}, {passive:true});
 /* ================= déroulé ================= */
 function cleanup(){
   const un = readyRes(); S.stats.unusedRes += un;
@@ -4792,7 +4800,7 @@ document.addEventListener('click', e => {
   if (t.closest('.pop')) return;
   closePop();
   if (d.tab){ U.tab = d.tab; saveU(); render(); window.scrollTo({top:0}); return; }
-  if (t.id === 'hudLine'){ U.hudOpen = !U.hudOpen; saveU(); renderHud(); return; }
+  if (t.id === 'hudLine'){ U.hudOpen = !U.hudOpen; hudY0 = scrollY; saveU(); renderHud(); return; }
   if (t.id === 'bigBtn'){ U.big = !U.big; saveU(); render(); return; }
   if (t.id === 'wakeBtn'){ U.wake = U.wake === false; saveU(); wakeSync(); renderHud(); toast(U.wake ? 'L’écran reste allumé pendant la partie.' : 'Veille automatique de l’écran rétablie.'); return; }
   if (t.id === 'toastUndo'){ $('.toast').hidden = true; undo(); return; }
