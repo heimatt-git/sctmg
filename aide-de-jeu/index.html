@@ -643,6 +643,17 @@ details.losses{margin-top:10px}
 .tst{font:inherit;font-weight:600;cursor:pointer;min-height:44px;padding:6px 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--sunk);color:inherit}
 .tst.on{border-color:var(--race);background:var(--race-soft);color:var(--race)}
 @media (max-width:700px){#bnav button{font-size:10px}#bnav button span:last-child{line-height:1.1;text-align:center}}
+.tchipw{display:flex;align-items:stretch;min-width:0}
+.tchipw .tchip{flex:1;min-width:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.tchipw:has(.tpv1) .tchip{border-top-right-radius:0;border-bottom-right-radius:0}
+.tpv1{flex:none;width:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;font:inherit;font-weight:700;font-size:17px;line-height:1;cursor:pointer;border:1.5px solid var(--line);border-left:0;border-radius:0 var(--r) var(--r) 0;background:var(--bad-soft);color:var(--bad)}
+.tpv1 small{font-size:11px;font-weight:600;margin-top:2px}
+.tpv1:active{background:var(--bad);color:var(--bad-ink)}
+.tnone{color:var(--ok);margin:4px 0}
+details.tafter>summary,details.tstfold>summary{cursor:pointer;list-style:none}
+details.tafter>summary::-webkit-details-marker,details.tstfold>summary::-webkit-details-marker{display:none}
+details.tafter>summary::after,details.tstfold>summary::after{content:"▾";margin-left:auto;color:var(--muted)}
+details.tafter[open]>summary::after,details.tstfold[open]>summary::after{content:"▴"}
 </style><style>.homelnk{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:6px;border:1px solid var(--line,#d0d8e1);color:inherit;text-decoration:none;font-size:16px;line-height:1;flex:none;align-self:center}.homelnk:hover{border-color:currentColor}</style></head><body>
 
 <div class="hud">
@@ -4352,9 +4363,37 @@ function tAbRow(holder, a, card, passive){
 }
 const tTags = u => [isInf(u) ? 'INFESTATION' : '', u.engaged ? 'ENGAGÉE' : '', isBur(u) ? 'BURROWED' : '', isSiege(u) ? 'SIEGE' : '', isHidden(u) && !isBur(u) ? 'HIDDEN' : '', isStat(u) ? 'STATIONARY' : '', u.penalty ? 'PÉNALITÉ' : '', isShielded(u) && shieldOf(u) ? 'SHIELDED' : ''].filter(Boolean);
 const tCap = u => { const d = udef(u); return d.stats.hp + (u.alive === u.start && shieldOf(u) && !u.shLost ? shieldOf(u) : 0); };
+/* carte utilisable sur cette unité ? (mots-clés lus dans le texte : « Friendly Biological Unit », « active Zergling Unit »…) */
+const T_TAGW = 'Ground|Mechanical|Biological|Zergling|Zerg|Support|Light|Armoured|Psionic|Flying|Terran|Protoss|Roach|Infested';
+function tCardTags(a){ const tags = new Set(), re = new RegExp('(?:active|Friendly)[, ]+(?:non-Unique )?((?:(?:Unengaged|' + T_TAGW + ')[, ]+)*)Unit', 'g'); let m;
+  while ((m = re.exec(a.text || ''))) (m[1].match(new RegExp(T_TAGW, 'g')) || []).forEach(w => tags.add(w));
+  tags.delete('Unengaged'); return tags; }
+/* la capacité agit-elle sur l'unité active ? (« The active … Unit … ») */
+const tOnActive = a => /\bactive\b[^.]*\bUnit/i.test(a.text || '');
+function tCardFor(u, a){
+  const d = udef(u), ct = new Set(d.combat_tags || []), ft = new Set(d.faction_tags || []), tx = a.text || '';
+  if (/\bactive,? Unengaged\b/i.test(tx) && u.engaged) return false;
+  if (tOnActive(a)){
+    const W = weaponsOf(u, true);
+    if (/Close Combat Weapon/i.test(tx) && !W.some(w => w.phase === 'COMBAT')) return false;
+    if (/Ranged Weapon/i.test(tx) && !W.some(w => w.phase === 'ASSAULT')) return false;
+    if (/IMPACT/.test(tx) && !(abilitiesOf(u).some(x => /IMPACT/.test(x.text || '')) || W.some(w => (w.keywords || []).some(k => /IMPACT/.test(k))))) return false;
+  }
+  for (const t of tCardTags(a)){
+    if (t === 'Support'){ if (d.army_slot !== 'SUPPORT') return false; }
+    else if (t === 'Zergling' || t === 'Roach'){ if (!u.key.includes(t)) return false; }
+    else if (['Zerg','Terran','Protoss'].includes(t)){ if (!ft.has(t)) return false; }
+    else if (!ct.has(t)) return false;
+  }
+  return true;
+}
 function tChip(u){
   const done = actPhase() && tElig(u) && u.act[S.phase], todo = actPhase() && tElig(u) && !u.act[S.phase];
   const tags = tTags(u);
+  const pv = u.loc === 'table' ? `<button class="tpv1" data-tpv1="${u.id}" aria-label="${esc(unitName(u))} : −1 PV">−1<small>PV</small></button>` : '';
+  return `<div class="tchipw">${tChipBtn(u, done, todo, tags)}${pv}</div>`;
+}
+function tChipBtn(u, done, todo, tags){
   return `<button class="tchip ${u.side === 'o' ? 'opp' : ''} ${todo ? 'todo' : ''} ${done ? 'done' : ''} ${u.loc === 'res' ? 'res' : ''} ${u.loc === 'dead' ? 'dead' : ''}" data-topen="${u.id}">
     <span class="tn">${done ? '✓ ' : ''}${esc(unitName(u))}</span>
     <span class="tm">${u.loc === 'res' ? 'Réserve · ' : ''}${u.alive}/${u.start} fig. · supply ${curSup(u)}${u.dmg ? ` · <b class="tw">${u.dmg} dégât${u.dmg > 1 ? 's' : ''}</b>` : ''}</span>
@@ -4404,7 +4443,7 @@ function renderTable(){
   if (S.actOpen) h += actOpenHTML();
   if (act && oppTurnNow()) h += tReactions();
   h += stukovTableHTML();
-  h += `<div class="panel tpanel"><h2>Mes unités</h2><p class="small muted">Touche une unité : ce qu’elle peut faire maintenant, ses PV et ses statuts.</p>${tSide(S.units, true)}</div>`;
+  h += `<div class="panel tpanel"><h2>Mes unités</h2><p class="small muted">Touche une unité : ce qu’elle peut faire maintenant. Appui long : PV et statuts.</p>${tSide(S.units, true)}</div>`;
   h += `<div class="panel tpanel"><h2>Adversaire</h2>${S.opp.units.length ? tSide(S.opp.units, false) : '<p class="muted small">Aucune unité adverse : ajoute sa liste dans l’onglet Partie.</p>'}</div>`;
   return h;
 }
@@ -4490,27 +4529,54 @@ function tsheetHTML(u){
   if (mine && u.loc !== 'dead'){
     if (S.actOpen && S.actOpen.uid === u.id){ h += actOpenHTML(); }
     else if (act && tElig(u) && !u.act[S.phase]){
+      /* ① seulement ce qui est utilisable maintenant par cette unité ; le reste est replié */
       const ab = abilitiesOf(u), pre = ab.filter(a => a.type === 'ACTIVE' && (a.phase === ph || a.phase === 'ANY'));
-      const cards = []; S.cards.forEach(c => cardAbilities(c).filter(a => a.type === 'ACTIVE' && (a.phase === ph || a.phase === 'ANY')).forEach(a => { if (tAbState(c.id, a, c.id) !== 'used') cards.push([c.id, a]); }));
+      /* une même capacité sur deux cartes (ex. Creep Spread) n'apparaît qu'une fois : la première carte prête */
+      const cards = [], seen = {}; S.cards.forEach(c => cardAbilities(c).filter(a => a.type === 'ACTIVE' && (a.phase === ph || a.phase === 'ANY')).forEach(a => {
+        const k = a.key + '|' + (a.text || ''), st = tAbState(c.id, a, c.id); if (st === 'used') return;
+        if (k in seen){ if (st === 'ok' && cards[seen[k]][2] !== 'ok') cards[seen[k]] = [c.id, a, st]; return; }
+        seen[k] = cards.length; cards.push([c.id, a, st]); }));
       const pas = ab.filter(a => (a.type === 'PASSIVE' && a.phase === ph) || (a.type === 'REACTION' && (a.phase === ph || a.phase === 'ANY')));
-      const okN = pre.filter(a => tAbState(u.id, a) === 'ok').length, okC = cards.filter(([c, a]) => tAbState(c, a, c) === 'ok').length;
-      h += `<div class="tsec"><div class="tsh">① Avant d’agir <span class="pill ${okN ? 'ok' : ''}">${okN} utilisable${okN > 1 ? 's' : ''}</span> <span class="small muted">${readyRes()} ${esc(RES())} prêts</span></div>
-        ${pre.map(a => tAbRow(u.id, a, null)).join('') || '<p class="muted small">Aucune capacité de l’unité dans cette phase.</p>'}
-        ${cards.length ? `<details class="tcardab"><summary>Cartes : ${okC} capacité${okC > 1 ? 's' : ''} utilisable${okC > 1 ? 's' : ''} avec n’importe quelle unité</summary>${cards.map(([c, a]) => tAbRow(c, a, c)).join('')}</details>` : ''}</div>
+      const okOwn = pre.filter(a => tAbState(u.id, a) === 'ok'), koOwn = pre.filter(a => tAbState(u.id, a) !== 'ok');
+      const onU = cards.filter(([c, a]) => tOnActive(a)), gen = cards.filter(([c, a]) => !tOnActive(a));
+      const okCard = onU.filter(([c, a, st]) => st === 'ok' && tCardFor(u, a));
+      const koCard = onU.filter(([c, a, st]) => st === 'poor' && tCardFor(u, a));
+      const other = gen.filter(([c, a, st]) => st === 'ok' && tCardFor(u, a));
+      const n = okOwn.length + okCard.length, ko = koOwn.length + koCard.length;
+      h += `<div class="tsec"><div class="tsh">① Avant d’agir <span class="pill ${n ? 'ok' : ''}">${n} utilisable${n > 1 ? 's' : ''}</span> <span class="small muted">${readyRes()} ${esc(RES())} prêts</span></div>
+        ${okOwn.map(a => tAbRow(u.id, a, null)).join('')}${okCard.map(([c, a]) => tAbRow(c, a, c)).join('')}
+        ${n ? '' : '<p class="small tnone">Rien à utiliser avant d’agir : passe directement à l’action.</p>'}
+        ${ko ? `<details class="tcardab"><summary>Pas utilisables maintenant (${ko})</summary>${koOwn.map(a => tAbRow(u.id, a, null)).join('')}${koCard.map(([c, a]) => tAbRow(c, a, c)).join('')}</details>` : ''}
+        ${other.length ? `<details class="tcardab"><summary>Autres cartes jouables pendant cette activation (${other.length})</summary>${other.map(([c, a]) => tAbRow(c, a, c)).join('')}</details>` : ''}</div>
         ${ph === 'ASSAULT' && csActive(u) ? `<div class="note warn" style="margin-top:10px"><span class="lbl">Rappel</span>${esc(CS_TXT)}</div>` : ''}
         <div class="tsec"><div class="tsh">② Action</div>${tActionsHTML(u)}</div>
-        ${pas.length ? `<div class="tsec"><div class="tsh">③ Pendant et après</div>${pas.map(a => tAbRow(u.id, a, null, true)).join('')}</div>` : ''}`;
+        ${pas.length ? `<details class="tsec tafter" ${pas.length <= 2 ? 'open' : ''}><summary class="tsh">③ À retenir pendant et après (${pas.length})</summary>${pas.map(a => tAbRow(u.id, a, null, true)).join('')}</details>` : ''}`;
+      h += `<details class="tsec tstfold"><summary class="tsh">PV et statuts <span class="small muted">${tPvSummary(u)}</span></summary>${tStateHTML(u)}</details>`;
+      return tSheetEnd(u, h);
     } else if (act && tElig(u)){
       h += `<div class="tsec tdone"><span>✓ Déjà activée cette phase.</span><button class="btn ghost small" data-tunact="${u.id}">Annuler son activation</button></div>`;
     } else if (act){
       h += `<p class="small muted tsec">${u.loc === 'res' ? 'En réserve : rien à faire dans cette phase.' : ph === 'COMBAT' ? 'Non engagée (ou volante) : pas de combat.' : 'Rien à faire dans cette phase.'}</p>`;
     }
   }
+  return tSheetEnd(u, h + '__STATE__');
+}
+function tPvSummary(u){ const cap = tCap(u); return u.loc === 'dead' ? 'détruite' : `${Math.max(0, cap - u.dmg)}/${cap} PV · ${u.alive}/${u.start} fig.` + (tTags(u).length ? ' · ' + tTags(u).join(', ') : ''); }
+function tSheetEnd(u, h){
+  const ph = tPh(), mine = u.side !== 'o';
+  const st = h.includes('__STATE__'); h = h.replace('__STATE__', '');
   if (!mine && u.loc === 'res' && ph === 'MOVEMENT') h += `<div class="tsec"><button class="btn pri" data-toppdep="${u.id}">Il entre en jeu</button></div>`;
-  h += tStateHTML(u);
+  if (st) h += tStateHTML(u);
   const always = abilitiesOf(u).filter(a => a.type === 'PASSIVE' && a.phase === 'ANY');
   if (always.length) h += `<details class="tsec tcardab"><summary>Toujours actif (${always.length})</summary>${always.map(a => tAbRow(u.id, a, null, true)).join('')}</details>`;
   return h + '</div>';
+}
+function tQuickHTML(u){
+  return `<div class="tsheet"><div class="tsh1"><h3>${esc(unitName(u))}</h3><button class="btn small" data-topen="${u.id}">Tout voir</button></div>${tStateHTML(u)}</div>`;
+}
+function tQuick(id){
+  const u = findU(id); if (!u) return;
+  T.open = id; openSheet(tQuickHTML(u)); POP.stack[0].tsheet = id; POP.stack[0].tquick = 1; if (pop) pop.classList.add('wide', 'tpop');
 }
 function tOpen(id){
   const u = findU(id); if (!u) return;
@@ -4530,7 +4596,7 @@ function tableHook(){
   if (pop && top && top.tsheet){
     const u = findU(top.tsheet); if (!u){ closePop(); return; }
     const body = pop.querySelector('.popbody'), y = pop.scrollTop, y2 = body ? body.scrollTop : 0;
-    top.html = tsheetHTML(u); renderPop(); pop.classList.add('wide', 'tpop'); linkifyDOM(pop);
+    top.html = top.tquick ? tQuickHTML(u) : tsheetHTML(u); renderPop(); pop.classList.add('wide', 'tpop'); linkifyDOM(pop);
     pop.scrollTop = y; const b2 = pop.querySelector('.popbody'); if (b2) b2.scrollTop = y2;
     return;
   }
@@ -4547,10 +4613,12 @@ function tWound(u, n){
 document.addEventListener('click', e => {
   const tc = e.target.closest('[data-tclamp]');
   if (tc && !e.target.closest('button')){ tc.classList.toggle('open'); return; }
-  const t = e.target.closest('[data-topen],[data-tact],[data-tuse],[data-twound],[data-tfig],[data-tst],[data-tfiche],[data-tunact],[data-tcard],[data-tcinfo],[data-tvp],[data-toppdep],[data-tscore],[data-tactend],[data-tactundo]');
+  const t = e.target.closest('[data-tpv1],[data-topen],[data-tact],[data-tuse],[data-twound],[data-tfig],[data-tst],[data-tfiche],[data-tunact],[data-tcard],[data-tcinfo],[data-tvp],[data-toppdep],[data-tscore],[data-tactend],[data-tactundo]');
   if (!t) return;
   e.stopPropagation(); e.preventDefault();
   const d = t.dataset;
+  if (d.tpv1){ const u = findU(d.tpv1); if (!u || u.loc === 'dead') return; tWound(u, 1); save(); render();
+    if (u.loc !== 'dead'){ const cap = tCap(u); toastUndo(unitName(u) + ' : −1 PV (' + Math.max(0, cap - u.dmg) + '/' + cap + ', ' + u.alive + ' fig.).'); } return; }
   if (d.topen){ tOpen(d.topen); return; }
   if (d.tactend){ actFinish(false); return; }
   if (d.tactundo){ const o = S.actOpen; if (!o) return; const top = POP.stack[POP.stack.length - 1]; const keep = pop && top && top.tsheet ? top.tsheet : null;
@@ -4577,6 +4645,16 @@ document.addEventListener('click', e => {
   if (d.toppdep){ const u = findU(d.toppdep); if (u){ doDeploy(u, 'std'); const top = POP.stack[POP.stack.length - 1]; if (pop && top && top.tsheet) tOpen(u.id); } return; }
 }, true);
 
+
+/* appui long sur une unité de « Sur la table » : PV et statuts seulement */
+let tLpT = null, tLpFired = false;
+document.addEventListener('pointerdown', e => {
+  const b = e.target.closest('[data-topen]'); if (!b || b.closest('.pop')) return; tLpFired = false;
+  clearTimeout(tLpT); tLpT = setTimeout(() => { tLpFired = true; if (navigator.vibrate) navigator.vibrate(15); tQuick(b.dataset.topen); }, 550);
+}, {passive:true});
+['pointerup','pointercancel','pointerleave','scroll'].forEach(ev => document.addEventListener(ev, () => clearTimeout(tLpT), {passive:true, capture:true}));
+document.addEventListener('click', e => { if (tLpFired){ tLpFired = false; e.stopPropagation(); e.preventDefault(); } }, true);
+document.addEventListener('contextmenu', e => { if (e.target.closest('[data-topen]')) e.preventDefault(); });
 /* ================= interface commune ================= */
 let toastT;
 function toast(m){ let t = $('.toast'); if (!t){ t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role','status'); document.body.appendChild(t); } t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 3400); }
