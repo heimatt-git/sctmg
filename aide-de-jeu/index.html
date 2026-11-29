@@ -654,6 +654,10 @@ details.tafter>summary,details.tstfold>summary{cursor:pointer;list-style:none}
 details.tafter>summary::-webkit-details-marker,details.tstfold>summary::-webkit-details-marker{display:none}
 details.tafter>summary::after,details.tstfold>summary::after{content:"▾";margin-left:auto;color:var(--muted)}
 details.tafter[open]>summary::after,details.tstfold[open]>summary::after{content:"▴"}
+.tacts .tsabbtn{grid-column:1/-1;border-style:dashed}
+.tsabl{display:grid;gap:8px;margin-top:10px}
+.tsabr{display:grid;grid-template-columns:1fr 64px 64px;gap:8px;align-items:center}
+.tsabr .btn{min-height:48px;font-size:18px;font-weight:700}
 </style><style>.homelnk{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:6px;border:1px solid var(--line,#d0d8e1);color:inherit;text-decoration:none;font-size:16px;line-height:1;flex:none;align-self:center}.homelnk:hover{border-color:currentColor}</style></head><body>
 
 <div class="hud">
@@ -4508,17 +4512,25 @@ function tStateHTML(u){
     ${sts.length ? `<div class="tsec"><div class="tsh">Statuts <span class="small muted">(touche pour activer ou retirer)</span></div><div class="tsts">${sts.map(([k, l, on]) => `<button class="tst ${on ? 'on' : ''}" data-tst="${u.id}|${k}" aria-pressed="${on}">${on ? '✓ ' : ''}${l}</button>`).join('')}</div></div>` : ''}`;
 }
 function tActionsHTML(u){
-  const A = simpleActions(u), notes = [];
+  const A = simpleActions(u), notes = []; let sab = false;
   const btns = A.map(a => {
     if (a.info){ notes.push(a.info); return ''; }
     if (a.burcc) return `<button class="btn pri" data-tact="cc" data-x="eng">Combat, toujours engagée</button><button class="btn" data-tact="cc" data-x="free">Combat, plus engagée</button>`;
     if (a.charge){ notes.push('Charge : ' + a.note); return `<button class="btn pri" data-tact="charge" data-x="ok">Charge réussie</button><button class="btn" data-tact="charge" data-x="ko">Charge ratée</button>`; }
     if (a.ccEnd){ notes.push('Combat : ' + a.note); return `<button class="btn pri" data-tact="cc" data-x="eng">Combat fait, toujours engagée</button><button class="btn" data-tact="cc" data-x="free">Combat fait, plus engagée</button>`; }
-    if (a.sabotage) return liveMarkers().map(m => `<button class="btn" data-tact="sabotage" data-x="${m.id}:-1">Sabotage marqueur ${m.id} −1</button><button class="btn" data-tact="sabotage" data-x="${m.id}:1">Sabotage marqueur ${m.id} +1</button>`).join('');
+    if (a.sabotage){ sab = true; return ''; }
     if (a.note) notes.push(a.label + ' : ' + a.note);
     return `<button class="btn ${a.cls || ''}" data-tact="${a.act}"${a.x ? ` data-x="${esc(a.x)}"` : ''}>${esc(a.label)}</button>`;
   }).join('');
-  return `<div class="tacts">${btns}</div>${notes.length ? `<details class="tnotes"><summary>Rappel des règles</summary><ul>${notes.map(n => `<li>${linkify(n)}</li>`).join('')}</ul></details>` : ''}`;
+  const sb = sab ? `<button class="btn tsabbtn" data-tsab="1">Sabotage…</button>` : '';
+  return `<div class="tacts">${btns}${sb}</div>${notes.length ? `<details class="tnotes"><summary>Rappel des règles</summary><ul>${notes.map(n => `<li>${linkify(n)}</li>`).join('')}</ul></details>` : ''}`;
+}
+/* mission Fire in the Sky : choix du marqueur et du sens */
+function tSabHTML(){
+  return `<div class="tsheet"><h3>Action Sabotage</h3>
+    <p class="small">À la place de l’action normale, si l’unité est <b>non engagée à 3"</b> d’un marqueur contrôlé. Le niveau va de 1 à 3. À partir du round 2, chaque marqueur contrôlé neutre ou de la couleur adverse rapporte son niveau en PV.</p>
+    <div class="tsabl">${liveMarkers().map(m => `<div class="tsabr"><span><b>Marqueur ${m.id}</b><span class="muted small"> · niveau <b class="mono">${m.sab}</b></span></span>
+      <button class="btn" data-tsabx="${m.id}:-1" ${m.sab <= 1 ? 'disabled' : ''}>−1</button><button class="btn" data-tsabx="${m.id}:1" ${m.sab >= 3 ? 'disabled' : ''}>+1</button></div>`).join('')}</div></div>`;
 }
 function tsheetHTML(u){
   const d = udef(u), ph = tPh(), mine = u.side !== 'o', act = actPhase();
@@ -4613,10 +4625,12 @@ function tWound(u, n){
 document.addEventListener('click', e => {
   const tc = e.target.closest('[data-tclamp]');
   if (tc && !e.target.closest('button')){ tc.classList.toggle('open'); return; }
-  const t = e.target.closest('[data-tpv1],[data-topen],[data-tact],[data-tuse],[data-twound],[data-tfig],[data-tst],[data-tfiche],[data-tunact],[data-tcard],[data-tcinfo],[data-tvp],[data-toppdep],[data-tscore],[data-tactend],[data-tactundo]');
+  const t = e.target.closest('[data-tsab],[data-tsabx],[data-tpv1],[data-topen],[data-tact],[data-tuse],[data-twound],[data-tfig],[data-tst],[data-tfiche],[data-tunact],[data-tcard],[data-tcinfo],[data-tvp],[data-toppdep],[data-tscore],[data-tactend],[data-tactundo]');
   if (!t) return;
   e.stopPropagation(); e.preventDefault();
   const d = t.dataset;
+  if (d.tsab){ POP.stack.push({html:tSabHTML()}); renderPop(); if (pop) pop.classList.add('wide', 'tpop'); return; }
+  if (d.tsabx){ POP.stack.pop(); renderPop(); if (pop) pop.classList.add('wide', 'tpop'); d.tact = 'sabotage'; d.x = d.tsabx; }
   if (d.tpv1){ const u = findU(d.tpv1); if (!u || u.loc === 'dead') return; tWound(u, 1); save(); render();
     if (u.loc !== 'dead'){ const cap = tCap(u); toastUndo(unitName(u) + ' : −1 PV (' + Math.max(0, cap - u.dmg) + '/' + cap + ', ' + u.alive + ' fig.).'); } return; }
   if (d.topen){ tOpen(d.topen); return; }
