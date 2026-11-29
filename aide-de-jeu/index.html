@@ -658,6 +658,9 @@ details.tafter[open]>summary::after,details.tstfold[open]>summary::after{content
 .tsabl{display:grid;gap:8px;margin-top:10px}
 .tsabr{display:grid;grid-template-columns:1fr 64px 64px;gap:8px;align-items:center}
 .tsabr .btn{min-height:48px;font-size:18px;font-weight:700}
+.qrbox{background:#fff;padding:10px;border-radius:8px;max-width:340px;margin:12px auto 6px}
+.qrbox svg{display:block;width:100%;height:auto}
+.qrvid{display:block;width:100%;max-height:60vh;background:#000;border-radius:8px;margin-top:8px;object-fit:cover}
 </style><style>.homelnk{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:6px;border:1px solid var(--line,#d0d8e1);color:inherit;text-decoration:none;font-size:16px;line-height:1;flex:none;align-self:center}.homelnk:hover{border-color:currentColor}</style></head><body>
 
 <div class="hud">
@@ -4956,8 +4959,13 @@ function handApply(){
   if (side === 'me') loadMine(txt); else loadOpp(txt);
 }
 function checkHand(){
-  const m = location.hash.match(/^#(me|opp)=([A-Za-z0-9_-]+)/); if (!m) return;
+  const m = location.hash.match(/^#(me|opp|mez|oppz)=([A-Za-z0-9_-]+)/); if (!m) return;
   history.replaceState(null, '', location.pathname + location.search);
+  if (/z$/.test(m[1])){ /* lien compressé (QR code) : décodage asynchrone */
+    if (typeof zDec !== 'function'){ toast('Lien de liste illisible.'); return; }
+    zDec(m[2]).then(txt => { JSON.parse(txt); location.hash = '#' + m[1].slice(0, -1) + '=' + handEncode(txt); }).catch(() => toast('Lien de liste illisible.'));
+    return;
+  }
   let txt; try { txt = handDecode(m[2]); JSON.parse(txt); } catch(e){ toast('Lien de liste illisible.'); return; }
   HAND = {side: m[1], txt};
   const inGame = S.round > 1 || S.phase > 0;
@@ -4970,6 +4978,257 @@ function checkHand(){
 window.addEventListener('hashchange', checkHand);
 setTimeout(checkHand, 0);
 
+
+/* ================= QR code : échanger les listes ================= */
+/* ---------- QR code (mode octets, correction L ou M), sans dépendance : QR.svg(texte) ---------- */
+const QR = (() => {
+  const ECC = {L:[-1,7,10,15,20,26,18,20,24,30,18,20,24,26,30,22,24,28,30,28,28,28,28,30,30,26,28,30,30,30,30,30,30,30,30,30,30,30,30,30,30],
+               M:[-1,10,16,26,18,24,16,18,22,22,26,30,22,22,24,24,28,28,26,26,26,26,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28]};
+  const BLK = {L:[-1,1,1,1,1,1,2,2,2,2,4,4,4,4,4,6,6,6,6,7,8,8,9,9,10,12,12,12,13,14,15,16,17,18,19,19,20,21,22,24,25],
+               M:[-1,1,1,1,2,2,4,4,4,5,5,5,8,9,9,10,10,11,13,14,16,17,17,18,20,21,23,25,26,28,29,31,33,35,37,38,40,43,45,47,49]};
+  const FMT = {L:1, M:0};
+  const rawModules = v => { let r = (16 * v + 128) * v + 64; if (v >= 2){ const n = Math.floor(v / 7) + 2; r -= (25 * n - 10) * n - 55; if (v >= 7) r -= 36; } return r; };
+  const dataCw = (v, e) => Math.floor(rawModules(v) / 8) - ECC[e][v] * BLK[e][v];
+  const alignPos = v => { if (v === 1) return []; const n = Math.floor(v / 7) + 2, size = v * 4 + 17;
+    const step = v === 32 ? 26 : Math.ceil((v * 4 + 4) / (n * 2 - 2)) * 2; const r = [6];
+    for (let p = size - 7; r.length < n; p -= step) r.splice(1, 0, p); return r; };
+  const gmul = (x, y) => { let z = 0; for (let i = 7; i >= 0; i--){ z = (z << 1) ^ ((z >>> 7) * 0x11D); z ^= ((y >>> i) & 1) * x; } return z & 0xFF; };
+  const divisor = d => { const r = new Array(d).fill(0); r[d - 1] = 1; let root = 1;
+    for (let i = 0; i < d; i++){ for (let j = 0; j < d; j++){ r[j] = gmul(r[j], root); if (j + 1 < d) r[j] ^= r[j + 1]; } root = gmul(root, 2); } return r; };
+  const remainder = (data, div) => { const r = new Array(div.length).fill(0);
+    for (const b of data){ const f = b ^ r.shift(); r.push(0); div.forEach((c, i) => r[i] ^= gmul(c, f)); } return r; };
+  const bit = (x, i) => ((x >>> i) & 1) !== 0;
+
+  function encode(text, ecl){
+    ecl = ecl || 'M';
+    const bytes = Array.from(new TextEncoder().encode(text));
+    let v = 1; for (; v <= 40; v++){ const cc = v < 10 ? 8 : 16; if (4 + cc + bytes.length * 8 <= dataCw(v, ecl) * 8) break; }
+    if (v > 40) throw new Error('Texte trop long pour un QR code');
+    /* bits de données */
+    const bb = []; const put = (val, n) => { for (let i = n - 1; i >= 0; i--) bb.push((val >>> i) & 1); };
+    put(4, 4); put(bytes.length, v < 10 ? 8 : 16); bytes.forEach(b => put(b, 8));
+    const cap = dataCw(v, ecl) * 8; put(0, Math.min(4, cap - bb.length)); put(0, (8 - bb.length % 8) % 8);
+    for (let p = 0xEC; bb.length < cap; p ^= 0xEC ^ 0x11) put(p, 8);
+    const data = []; for (let i = 0; i < bb.length; i += 8){ let x = 0; for (let j = 0; j < 8; j++) x = (x << 1) | bb[i + j]; data.push(x); }
+    /* blocs + correction d'erreurs, entrelacés */
+    const nb = BLK[ecl][v], el = ECC[ecl][v], raw = Math.floor(rawModules(v) / 8), nShort = nb - raw % nb, shortLen = Math.floor(raw / nb);
+    const div = divisor(el), blocks = [];
+    for (let i = 0, k = 0; i < nb; i++){ const dat = data.slice(k, k + shortLen - el + (i < nShort ? 0 : 1)); k += dat.length;
+      const ec = remainder(dat, div); if (i < nShort) dat.push(0); blocks.push(dat.concat(ec)); }
+    const cw = []; for (let i = 0; i < blocks[0].length; i++) blocks.forEach((b, j) => { if (i !== shortLen - el || j >= nShort) cw.push(b[i]); });
+    /* matrice */
+    const size = v * 4 + 17, M = [], F = [];
+    for (let y = 0; y < size; y++){ M.push(new Array(size).fill(false)); F.push(new Array(size).fill(false)); }
+    const set = (x, y, d) => { M[y][x] = d; F[y][x] = true; };
+    for (let i = 0; i < size; i++){ set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+    [[3, 3], [size - 4, 3], [3, size - 4]].forEach(([cx, cy]) => { for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++){
+      const d = Math.max(Math.abs(dx), Math.abs(dy)), x = cx + dx, y = cy + dy; if (x >= 0 && x < size && y >= 0 && y < size) set(x, y, d !== 2 && d !== 4); } });
+    const ap = alignPos(v), na = ap.length;
+    for (let i = 0; i < na; i++) for (let j = 0; j < na; j++){ if ((i === 0 && j === 0) || (i === 0 && j === na - 1) || (i === na - 1 && j === 0)) continue;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(ap[i] + dx, ap[j] + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1); }
+    const drawFormat = mask => { const d = FMT[ecl] << 3 | mask; let r = d; for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537);
+      const b = (d << 10 | r) ^ 0x5412;
+      for (let i = 0; i <= 5; i++) set(8, i, bit(b, i)); set(8, 7, bit(b, 6)); set(8, 8, bit(b, 7)); set(7, 8, bit(b, 8));
+      for (let i = 9; i < 15; i++) set(14 - i, 8, bit(b, i));
+      for (let i = 0; i < 8; i++) set(size - 1 - i, 8, bit(b, i));
+      for (let i = 8; i < 15; i++) set(8, size - 15 + i, bit(b, i));
+      set(8, size - 8, true); };
+    drawFormat(0);
+    if (v >= 7){ let r = v; for (let i = 0; i < 12; i++) r = (r << 1) ^ ((r >>> 11) * 0x1F25); const b = v << 12 | r;
+      for (let i = 0; i < 18; i++){ const d = bit(b, i), a = size - 11 + i % 3, c = Math.floor(i / 3); set(a, c, d); set(c, a, d); } }
+    let i = 0;
+    for (let right = size - 1; right >= 1; right -= 2){ if (right === 6) right = 5;
+      for (let vert = 0; vert < size; vert++) for (let j = 0; j < 2; j++){ const x = right - j, up = ((right + 1) & 2) === 0, y = up ? size - 1 - vert : vert;
+        if (!F[y][x] && i < cw.length * 8){ M[y][x] = bit(cw[i >>> 3], 7 - (i & 7)); i++; } } }
+    /* masque : on garde celui qui a la plus petite pénalité (règles 1, 2 et 4) */
+    const MASK = [(x, y) => (x + y) % 2 === 0, (x, y) => y % 2 === 0, (x) => x % 3 === 0, (x, y) => (x + y) % 3 === 0,
+      (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0, (x, y) => x * y % 2 + x * y % 3 === 0,
+      (x, y) => (x * y % 2 + x * y % 3) % 2 === 0, (x, y) => ((x + y) % 2 + x * y % 3) % 2 === 0];
+    const apply = m => { for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (!F[y][x] && MASK[m](x, y)) M[y][x] = !M[y][x]; };
+    const penalty = () => { let p = 0, dark = 0;
+      for (let a = 0; a < 2; a++) for (let u = 0; u < size; u++){ let run = 1;
+        for (let w = 1; w <= size; w++){ const c = w < size ? (a ? M[w][u] : M[u][w]) : null, pr = a ? M[w - 1][u] : M[u][w - 1];
+          if (c === pr) run++; else { if (run >= 5) p += run - 2; run = 1; } } }
+      for (let y = 0; y < size - 1; y++) for (let x = 0; x < size - 1; x++){ const c = M[y][x]; if (c === M[y][x + 1] && c === M[y + 1][x] && c === M[y + 1][x + 1]) p += 3; }
+      M.forEach(r => r.forEach(c => { if (c) dark++; })); p += Math.floor(Math.abs(dark * 20 - size * size * 10) / (size * size)) * 10; return p; };
+    let best = 0, bp = Infinity;
+    for (let m = 0; m < 8; m++){ apply(m); drawFormat(m); const p = penalty(); if (p < bp){ bp = p; best = m; } apply(m); }
+    apply(best); drawFormat(best);
+    return {size, version:v, modules:M};
+  }
+  function svg(text, opt){
+    opt = opt || {}; const q = encode(text, opt.ecl || 'M'), b = opt.border == null ? 4 : opt.border, n = q.size + 2 * b; let d = '';
+    q.modules.forEach((r, y) => r.forEach((c, x) => { if (c) d += `M${x + b},${y + b}h1v1h-1z`; }));
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" role="img" aria-label="${opt.label || 'QR code'}"><rect width="${n}" height="${n}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+  }
+  return {encode, svg};
+})();
+
+/* ---------- liste compressée pour les liens et QR codes (#oppz=…) ---------- */
+const zB64 = u => { let b = ''; for (let i = 0; i < u.length; i++) b += String.fromCharCode(u[i]); return btoa(b).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+async function zEnc(s){
+  if (typeof CompressionStream === 'undefined') return null;
+  try { const st = new Blob([new TextEncoder().encode(s)]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+    return zB64(new Uint8Array(await new Response(st).arrayBuffer())); } catch(e){ return null; }
+}
+async function zDec(code){
+  const b = atob(code.replace(/-/g, '+').replace(/_/g, '/')), u = Uint8Array.from(b, c => c.charCodeAt(0));
+  const st = new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return await new Response(st).text();
+}
+
+async function qrLinkFor(L){
+  const j = Object.assign({}, L); delete j._sample; delete j.saved;
+  const s = JSON.stringify(j), z = await zEnc(s);
+  return SITE_URL + 'aide-de-jeu/' + (z ? '#oppz=' + z : '#opp=' + handEncode(s));
+}
+async function openQrMe(){
+  if (!S.units.length || !S.list || S.list._sample){ toast('Charge d’abord ta liste (fichier ou lien du builder).'); return; }
+  const link = await qrLinkFor(S.list); let svg;
+  try { svg = QR.svg(link, {ecl:'L', label:'QR code de ta liste'}); } catch(e){ toast('Liste trop longue pour un QR code.'); return; }
+  openSheet(`<h3 class="fiche-t">QR de ma liste</h3>
+    <p class="small">Ton adversaire le scanne avec l’appareil photo de son téléphone : ta liste s’ouvre dans son aide de jeu, comme <b>liste adverse</b>.</p>
+    <div class="qrbox">${svg}</div>
+    <p class="small muted" style="text-align:center">${esc(RACEFR[S.race] || S.race)} · ${S.units.length} unité${S.units.length > 1 ? 's' : ''} · ${S.cards.length} carte${S.cards.length > 1 ? 's' : ''}</p>
+    <div class="row"><button class="btn" data-qrcopy="${esc(link)}">Copier le lien</button>${navigator.share ? `<button class="btn" data-qrshare="${esc(link)}">Envoyer le lien…</button>` : ''}</div>`);
+  if (pop) pop.classList.add('wide');
+}
+let qrStream = null, qrTimer = null;
+function qrStop(){ clearTimeout(qrTimer); qrTimer = null; if (qrStream){ qrStream.getTracks().forEach(t => t.stop()); qrStream = null; } }
+const QR_NOSCAN = `<p>Ce navigateur ne sait pas lire les QR codes dans la page.</p><p class="small">Utilise l’<b>appareil photo de ton téléphone</b> sur son QR code : le lien s’ouvre et sa liste se charge directement comme liste adverse.</p>`;
+async function openScan(){
+  let ok = 'BarcodeDetector' in window && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
+  if (ok){ try { const f = await BarcodeDetector.getSupportedFormats(); if (f && f.length && !f.includes('qr_code')) ok = false; } catch(e){} }
+  if (!ok){ openSheet(`<h3 class="fiche-t">Scanner sa liste</h3>${QR_NOSCAN}`); return; }
+  openSheet(`<h3 class="fiche-t">Scanner sa liste</h3><p class="small">Vise le QR code affiché par son aide de jeu ou son builder.</p>
+    <video id="qrVid" class="qrvid" playsinline muted></video><p class="small muted" id="qrMsg">Ouverture de la caméra…</p>`);
+  if (pop) pop.classList.add('wide');
+  const msg = t => { const e = document.getElementById('qrMsg'); if (e) e.textContent = t; };
+  try { qrStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}, audio:false}); }
+  catch(e){ msg('Caméra refusée ou indisponible. Tu peux aussi utiliser l’appareil photo de ton téléphone.'); return; }
+  const v = document.getElementById('qrVid'); if (!v){ qrStop(); return; }
+  v.srcObject = qrStream; try { await v.play(); } catch(e){} msg('');
+  const det = new BarcodeDetector({formats:['qr_code']});
+  const tick = async () => {
+    if (!document.getElementById('qrVid')){ qrStop(); return; }
+    try { const r = await det.detect(v); if (r && r.length){ const val = r[0].rawValue; qrStop(); closePop(); qrUse(val); return; } } catch(e){}
+    qrTimer = setTimeout(tick, 250);
+  };
+  tick();
+}
+async function qrUse(val){
+  const m = String(val || '').match(/#(me|opp|mez|oppz|list)=([A-Za-z0-9_-]+)/);
+  if (!m){ toast('Ce QR code ne contient pas de liste.'); return; }
+  let txt; try { txt = /z$/.test(m[1]) ? await zDec(m[2]) : handDecode(m[2]); JSON.parse(txt); } catch(e){ toast('QR code illisible.'); return; }
+  loadOpp(txt);
+}
+
+/* ================= Préparer le match (à partir de sa liste) ================= */
+const prepFirst = t => { t = String(t || '').replace(/\s+/g, ' ').trim(); const i = t.search(/\.\s/); return i > 0 && i < 220 ? t.slice(0, i + 1) : (t.length > 220 ? t.slice(0, 217) + '…' : t); };
+function prepCards(L){
+  const R = DB.races[L.race] || {}, out = [];
+  if (L.faction && (R.faction_cards || {})[L.faction]) out.push([L.faction, R.faction_cards[L.faction]]);
+  (Array.isArray(L.creep) ? L.creep : L.creep ? [L.creep] : []).forEach(k => { const c = (R.creep_cards || {})[k]; if (c) out.push([k, c]); });
+  [...new Set(L.tactical || [])].forEach(k => { const c = (R.tactical_cards || {})[k]; if (c) out.push([k, c]); });
+  return out;
+}
+const prepNm = u => unitName(u).replace(/ #\d+$/, '');
+const prepRes = (v, t) => v.kills > 0 ? `≈ ${v.kills} fig. sur ${t.alive}` : `≈ ${String(Math.round(v.dmg * 10) / 10).replace('.', ',')} dégât${v.dmg >= 2 ? 's' : ''} sur ${udef(t).stats.hp} PV`;
+function prepHTML(){
+  const opp = S.opp.units.filter(u => u.loc !== 'dead'), mine = S.units.filter(u => u.loc !== 'dead');
+  const cl = u => Object.assign({}, u, {engaged:false, loc:'table', siege:false, burrowed:false});
+  const better = (a, b) => !b || a.supLost > b.supLost || (a.supLost === b.supLost && (a.kills > b.kills || (a.kills === b.kills && a.dmg > b.dmg)));
+  const how = ph => ph === 'COMBAT' ? 'au corps à corps' : 'au tir';
+  const vs = (att, t) => { let r = null; ['ASSAULT','COMBAT'].forEach(ph => { if (ph === 'COMBAT' && (isFlying(udef(att)) || isFlying(udef(t)))) return;
+    const v = bestVolley(cl(att), cl(t), ph); if (v && v.dmg > 0 && better(v, r && r.v)) r = {ph, v}; }); return r; };
+  const best = (att, foes) => { let r = null; foes.forEach(t => { const x = vs(att, t); if (x && better(x.v, r && r.v)) r = Object.assign({t}, x); }); return r; };
+  const uniq = arr => { const seen = {}; return arr.filter(u => { const k = u.key + '|' + (u.upgrades || []).slice().sort().join(','); if (seen[k]) return false; seen[k] = 1; return true; }); };
+  const OL = S.opp.list || {race:S.opp.race}, ores = (DB.races[S.opp.race] || {}).resource || '';
+  const sec = (t, h) => `<div class="plan-sec"><h3>${t}</h3>${h}</div>`;
+  let h = `<h3 class="fiche-t">Préparer le match</h3><p class="small muted">Toi : ${esc(RACEFR[S.race] || '')} · lui : ${esc(RACEFR[S.opp.race] || '')} (${opp.length} unités). Estimations moyennes : cible à portée et visible, sans couvert ni capacité du défenseur.</p><div class="plan">`;
+  /* 1. ses menaces */
+  const th = uniq(opp).map(t => ({t, b: best(t, mine)})).filter(x => x.b).sort((a, b) => b.b.v.supLost - a.b.v.supLost || b.b.v.kills - a.b.v.kills || b.b.v.dmg - a.b.v.dmg).slice(0, 3);
+  h += sec('Ses menaces', th.length ? `<ul class="pl-list">${th.map(x => `<li><b>${esc(prepNm(x.t))}</b> contre tes <b>${esc(prepNm(x.b.t))}</b> ${how(x.b.ph)} : ${prepRes(x.b.v, x.b.t)}${x.b.v.supLost ? `, −${x.b.v.supLost} supply` : ''}.</li>`).join('')}</ul>` : '<p class="small">Aucune de ses unités n’a d’arme qui touche les tiennes.</p>');
+  /* 2. tes bonnes cibles : ses unités les plus chères en supply */
+  const key = uniq(opp).filter((u, i, a) => a.findIndex(x => x.key === u.key) === i).sort((a, b) => curSup(b) - curSup(a)).slice(0, 5);
+  const tgt = key.map(t => { let r = null; mine.forEach(u => { const x = vs(u, t); if (x && better(x.v, r && r.v)) r = Object.assign({u}, x); }); return {t, r}; });
+  h += sec('Tes bonnes cibles', `<ul class="pl-list">${tgt.map(x => `<li>Contre <b>${esc(prepNm(x.t))}</b> (supply ${curSup(x.t)}) : ${x.r ? `ton <b>${esc(prepNm(x.r.u))}</b> ${how(x.r.ph)}, ${prepRes(x.r.v, x.t)}${x.r.v.supLost ? `, −${x.r.v.supLost} supply` : ''}.` : '<b>aucune de tes armes ne le touche</b>.'}</li>`).join('')}</ul>`);
+  /* 3. l'air */
+  const hits = (u, fly) => weaponsOf(u, true).some(w => { const x = String(w.target || '').toLowerCase(); return x === 'all' || (fly ? x === 'flying' : x === 'ground'); });
+  const hisFly = uniq(opp.filter(u => isFlying(udef(u)))), myFly = uniq(mine.filter(u => isFlying(udef(u))));
+  const myAA = uniq(mine.filter(u => hits(u, true))), hisAA = uniq(opp.filter(u => hits(u, true)));
+  const names = a => [...new Set(a.map(u => prepNm(u)))].map(esc).join(', ');
+  let air = '';
+  air += `<li>Ses volants : ${hisFly.length ? '<b>' + names(hisFly) + '</b>. ' + (myAA.length ? 'Tes unités qui les touchent : ' + names(myAA) + '.' : '<b>aucune de tes armes ne les touche</b>.') : 'aucun.'}</li>`;
+  air += `<li>Tes volants : ${myFly.length ? '<b>' + names(myFly) + '</b>. ' + (hisAA.length ? 'Ses unités qui les touchent : <b>' + names(hisAA) + '</b>.' : 'aucune de ses armes ne les touche.') : 'aucun.'}</li>`;
+  h += sec('L’air', `<ul class="pl-list">${air}</ul>`);
+  /* 4. ses réactions */
+  const rx = [];
+  uniq(opp).forEach(u => abilitiesOf(u).filter(a => a.type === 'REACTION').forEach(a => rx.push([prepNm(u), a])));
+  prepCards(OL).forEach(([k, c]) => Object.entries(c.abilities || {}).forEach(([ak, a]) => { if (a.type === 'REACTION') rx.push(['carte ' + nm(k, c), Object.assign({key:ak}, a)]); }));
+  const cst = a => { if (!a.cost) return '(gratuit)'; const [r, v] = Object.entries(a.cost)[0]; return v ? `(${v} ${r})` : '(gratuit)'; };
+  const lbl = (src, a) => /^carte /.test(src) ? '(' + src + (a.cost && Object.values(a.cost)[0] ? ', ' + cst(a).slice(1, -1) : '') + ')' : src + ' · ' + cst(a);
+  const dd = arr => { const seen = {}; return arr.filter(([src, a]) => { const k = src + '|' + a.key + '|' + a.text; if (seen[k]) return false; seen[k] = 1; return true; }); };
+  h += sec('Ses réactions à surveiller', rx.length ? `<ul class="pl-list">${dd(rx).map(([src, a]) => `<li><b>${esc(nm(a.key, a))}</b> <i>${esc(lbl(src, a))}</i><br>${linkify(prepFirst(fr(a.text) || a.text))}</li>`).join('')}</ul>` : '<p class="small">Aucune capacité de réaction dans sa liste.</p>');
+  /* 5. arrivées et discrétion */
+  const SUR = { test: t => ((/Reserves|PLACE ?\(\d|\bDeploy/.test(t) && !/Creep Tumor/.test(t)) || /gains?[^.]*\b(Burrowed|BURROWED|HIDDEN)\b|gains or loses the Burrowed/.test(t)) };
+  const sur = [];
+  uniq(opp).forEach(u => abilitiesOf(u).filter(a => a.type !== 'REACTION' && SUR.test(a.text || '')).forEach(a => sur.push([prepNm(u), a])));
+  prepCards(OL).forEach(([k, c]) => Object.entries(c.abilities || {}).forEach(([ak, a]) => { if (a.type !== 'REACTION' && SUR.test(a.text || '') && !/^During Army Building/.test(a.text || '')) sur.push(['carte ' + nm(k, c), Object.assign({key:ak}, a)]); }));
+  h += sec('Ses arrivées et sa discrétion', sur.length ? `<p class="small muted">Déploiement hors de son bord, Burrow, HIDDEN…</p><ul class="pl-list">${dd(sur).map(([src, a]) => `<li><b>${esc(nm(a.key, a))}</b> <i>${esc(lbl(src, a))}</i><br>${linkify(prepFirst(fr(a.text) || a.text))}</li>`).join('')}</ul>` : '<p class="small">Rien de particulier : il entre par son bord de table.</p>');
+  return h + `</div><div class="row" style="margin-top:12px"><button class="btn" data-prepprint="1">Imprimer / PDF</button></div>`;
+}
+function openPrep(){
+  if (!S.units.length){ toast('Charge d’abord ta liste.'); return; }
+  if (!S.opp.units.length){ toast('Charge d’abord sa liste (QR code, fichier ou unités une par une).'); return; }
+  openSheet(prepHTML()); if (pop) pop.classList.add('wide'); linkifyDOM(pop);
+}
+function prepPrint(){
+  const d = document.createElement('div'); d.innerHTML = prepHTML(); d.querySelectorAll('.row').forEach(x => x.remove());
+  d.querySelectorAll('.kwl').forEach(x => x.replaceWith(document.createTextNode(x.textContent)));
+  const css = `*{box-sizing:border-box}:host{all:initial}.ps{font:10.5pt/1.4 "Segoe UI",Arial,sans-serif;color:#111;background:#fff}
+    h3{font-size:12pt;margin:0 0 4px}.fiche-t{font-size:16pt;margin:0 0 4px}.small{font-size:9pt}.muted{color:#555}
+    .plan{display:block}.plan-sec{border:1px solid #bbb;border-left:4px solid #555;border-radius:4px;padding:6px 10px;margin:8px 0;break-inside:avoid}
+    .pl-list{margin:4px 0 0;padding-left:18px}.pl-list li{margin:3px 0}i{color:#555;font-style:normal;font-size:9pt}`;
+  let st = document.getElementById('prep-print-css'); if (!st){ st = document.createElement('style'); st.id = 'prep-print-css'; document.head.appendChild(st); }
+  st.textContent = `#prepZone{display:none}@media print{@page{size:A4 portrait;margin:10mm}:root,html,body{background:#fff!important;background-image:none!important;color-scheme:light!important;padding:0!important;margin:0!important}body::before,body::after{display:none!important}body>*:not(#prepZone){display:none!important}#prepZone{display:block!important}}`;
+  let z = document.getElementById('prepZone'); if (z) z.remove();
+  z = document.createElement('div'); z.id = 'prepZone'; z.attachShadow({mode:'open'}).innerHTML = `<style>${css}</style><div class="ps">${d.innerHTML}</div>`; document.body.appendChild(z);
+  const done = () => { const x = document.getElementById('prepZone'); if (x) x.remove(); window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  setTimeout(() => { try { window.print(); } catch(e){ done(); } }, 60);
+  toast('Dans la fenêtre d’impression, choisis « Enregistrer au format PDF » pour un PDF.');
+}
+
+/* boutons dans l'onglet Partie */
+(function(){
+  const _rs = renderGame;
+  renderGame = function(){
+    return _rs()
+      .replace('<div class="row"><input type="file" id="fileMe"', `<div class="row" style="margin-bottom:10px"><button class="btn" data-qrme="1">QR de ma liste</button><span class="small muted">À scanner par ton adversaire.</span></div><div class="row"><input type="file" id="fileMe"`)
+      .replace('<div class="row"><input type="file" id="fileOpp"', `<div class="row" style="margin-bottom:10px"><button class="btn" data-qrscan="1">Scanner sa liste</button>${S.opp.units.length ? '<button class="btn pri" data-prep="1">Préparer le match</button>' : ''}</div><div class="row"><input type="file" id="fileOpp"`);
+  };
+})();
+/* lien compressé collé dans les zones de texte */
+document.addEventListener('click', e => {
+  const b = e.target.closest('#goPasteMe,#goPasteOpp'); if (!b) return;
+  const ta = document.getElementById(b.id === 'goPasteMe' ? 'pasteMe' : 'pasteOpp'), m = ta && ta.value.match(/#(?:mez|oppz)=([A-Za-z0-9_-]+)/); if (!m) return;
+  e.stopPropagation(); e.preventDefault();
+  zDec(m[1]).then(txt => { if (b.id === 'goPasteMe') loadMine(txt); else loadOpp(txt); }).catch(() => toast('Lien de liste illisible.'));
+}, true);
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-qrme],[data-qrscan],[data-qrcopy],[data-qrshare],[data-prep],[data-prepprint]'); if (!t) return;
+  e.stopPropagation(); e.preventDefault(); const d = t.dataset;
+  if (d.qrme) openQrMe();
+  else if (d.qrscan) openScan();
+  else if (d.prep) openPrep();
+  else if (d.prepprint) prepPrint();
+  else if (d.qrcopy){ try { navigator.clipboard.writeText(d.qrcopy).then(() => toast('Lien copié.'), () => toast('Copie refusée par le navigateur.')); } catch(err){ toast('Copie refusée par le navigateur.'); } }
+  else if (d.qrshare && navigator.share) navigator.share({title:'Liste StarCraft TMG', url:d.qrshare}).catch(() => {});
+}, true);
+/* fermer la fenêtre arrête la caméra */
+setInterval(() => { if (qrStream && !document.getElementById('qrVid')) qrStop(); }, 1000);
+try { render(); } catch(e){}
 </script>
 <script>
 /* ---------- fiche d'activation (aide de jeu) ---------- */
