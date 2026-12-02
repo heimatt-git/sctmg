@@ -666,6 +666,21 @@ details.tafter[open]>summary::after,details.tstfold[open]>summary::after{content
 .twp-h b{font-family:var(--f-display)}
 .twp-s{font-size:13px;margin-top:3px}
 .twp-k{font-size:13px;margin-top:3px;color:var(--muted)}
+/* couleur de la phase en cours (mêmes teintes que la fiche d'activation) */
+.phpill{display:inline-block;padding:1px 9px;border-radius:999px;color:#fff;font-weight:700;background:var(--phc);line-height:1.5}
+.ph0{--phc:#5b6673}.ph1{--phc:#2e7d4f}.ph2{--phc:#b3261e}.ph3{--phc:#6a2c86}.ph4{--phc:#2c5f9e}
+.hud[data-ph]{border-bottom-width:3px;border-bottom-style:solid}
+.hud[data-ph="0"]{border-bottom-color:#5b6673}.hud[data-ph="1"]{border-bottom-color:#2e7d4f}.hud[data-ph="2"]{border-bottom-color:#b3261e}.hud[data-ph="3"]{border-bottom-color:#6a2c86}.hud[data-ph="4"]{border-bottom-color:#2c5f9e}
+.steps button.on[data-ph="0"],:root[data-skin="terran"] .steps button.on[data-ph="0"]{background:#5b6673;border-color:#5b6673;color:#fff}
+.steps button.on[data-ph="1"],:root[data-skin="terran"] .steps button.on[data-ph="1"]{background:#2e7d4f;border-color:#2e7d4f;color:#fff}
+.steps button.on[data-ph="2"],:root[data-skin="terran"] .steps button.on[data-ph="2"]{background:#b3261e;border-color:#b3261e;color:#fff}
+.steps button.on[data-ph="3"],:root[data-skin="terran"] .steps button.on[data-ph="3"]{background:#6a2c86;border-color:#6a2c86;color:#fff}
+.steps button.on[data-ph="4"],:root[data-skin="terran"] .steps button.on[data-ph="4"]{background:#2c5f9e;border-color:#2c5f9e;color:#fff}
+.steps button.on[data-ph] .n{color:#fff;opacity:.85}
+:root[data-skin="terran"] .steps button.on[data-ph] .n{color:#fff}
+.hudline .phpill{font-family:var(--f-display)}
+:root[data-skin="terran"] .hud[data-ph]{border-bottom-width:3px}
+:root[data-skin="terran"] .hud[data-ph="0"]{border-bottom-color:#5b6673}:root[data-skin="terran"] .hud[data-ph="1"]{border-bottom-color:#2e7d4f}:root[data-skin="terran"] .hud[data-ph="2"]{border-bottom-color:#b3261e}:root[data-skin="terran"] .hud[data-ph="3"]{border-bottom-color:#6a2c86}:root[data-skin="terran"] .hud[data-ph="4"]{border-bottom-color:#2c5f9e}
 </style><style>.homelnk{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:6px;border:1px solid var(--line,#d0d8e1);color:inherit;text-decoration:none;font-size:16px;line-height:1;flex:none;align-self:center}.homelnk:hover{border-color:currentColor}</style></head><body>
 
 <div class="hud">
@@ -4445,7 +4460,7 @@ function renderTable(){
     const opp = act && oppTurnNow(), both = S.passed.me && S.passed.opp;
   let h = `<div class="panel tpanel tbar">
     ${act ? `<div class="tturn ${opp ? 'opp' : 'me'}"><button data-turn="me" class="${!opp && !both ? 'on' : ''}" ${S.passed.me ? 'disabled' : ''}>${S.passed.me ? 'Moi : passé' : 'Mon tour'}</button><button data-turn="opp" class="${opp ? 'on' : ''}" ${S.passed.opp ? 'disabled' : ''}>${S.passed.opp ? 'Adv. : passé' : 'Tour adverse'}</button></div>` : ''}
-    <div class="trow2">${act ? `<button class="btn" data-pass="me" ${S.passed.me ? 'disabled' : ''}>Je passe</button><button class="btn" data-pass="opp" ${S.passed.opp ? 'disabled' : ''}>Il passe</button>` : `<span class="tph"><b>R${S.round}</b> · ${esc(ph.t)}</span>`}
+    <div class="trow2">${act ? `<button class="btn" data-pass="me" ${S.passed.me ? 'disabled' : ''}>Je passe</button><button class="btn" data-pass="opp" ${S.passed.opp ? 'disabled' : ''}>Il passe</button>` : `<span class="tph"><b>R${S.round}</b> · <span class="phpill ph${S.phase}">${esc(ph.t)}</span></span>`}
       <button class="btn tsc" data-tscore="1" aria-label="Modifier le score"><span class="lbl">Score</span><b class="mono">${S.vp.me}–${S.vp.opp}</b></button></div></div>`;
   h += `<div class="panel tpanel"><div class="tgh">${esc(res)} prêts : <b class="mono">${readyRes()}</b> / ${totalRes()} <span class="muted small">· toucher = épuiser</span></div>
     <div class="tcards">${S.cards.map(c => { const d = cardDef(c); return `<div class="tcard ${c.ready ? '' : 'ex'}"><button class="tcb" data-tcard="${c.id}"><b>${esc(nm(c.key, d))}</b><span>${d.resource_generated ? '+' + d.resource_generated + ' ' + esc(res) + ' · ' : ''}${c.ready ? 'prête' : 'épuisée'}</span></button><button class="tci" data-tcinfo="${c.id}" aria-label="Effet de la carte">ⓘ</button></div>`; }).join('')}</div></div>`;
@@ -4740,9 +4755,9 @@ function renderHud(){
   $('#nextBtn').textContent = S.over ? 'Partie terminée' : S.phase === 4 ? (S.round >= lastRound() ? 'Fin de partie' : 'Round suivant →') : 'Phase suivante →';
   $('#nextBtn').disabled = !!S.over; $('#nextBtn').title = $('#nextBtn').textContent; $('#nextBtn').setAttribute('aria-label', $('#nextBtn').textContent);
   const hl = $('#hudLine'); if (hl){ const pv = PH[S.phase];
-    hl.innerHTML = `<span><b>R${S.round}</b> · ${esc(pv.t)}</span><span>Supply <b>${fmtSup(avail(S.units))}</b>/${fmtSup(pool())}</span><span>${esc(RES())} <b>${readyRes()}</b></span><span>PV <b>${S.vp.me}–${S.vp.opp}</b></span><span class="hl-ar" aria-hidden="true">${U.hudOpen ? '▴' : '▾'}</span>`;
+    hl.innerHTML = `<span><b>R${S.round}</b> · <span class="phpill ph${S.phase}">${esc(pv.t)}</span></span><span>Supply <b>${fmtSup(avail(S.units))}</b>/${fmtSup(pool())}</span><span>${esc(RES())} <b>${readyRes()}</b></span><span>PV <b>${S.vp.me}–${S.vp.opp}</b></span><span class="hl-ar" aria-hidden="true">${U.hudOpen ? '▴' : '▾'}</span>`;
     hl.setAttribute('aria-expanded', U.hudOpen ? 'true' : 'false'); hl.setAttribute('aria-label', 'Résumé de la partie, toucher pour ' + (U.hudOpen ? 'replier' : 'afficher le détail')); }
-  $('.hud').classList.toggle('open', !!U.hudOpen);
+  $('.hud').classList.toggle('open', !!U.hudOpen); $('.hud').dataset.ph = S.phase;
   const bb = $('#bigBtn'); if (bb){ bb.setAttribute('aria-pressed', U.big ? 'true' : 'false'); bb.textContent = U.big ? 'Texte −' : 'Texte +'; bb.title = U.big ? 'Texte normal' : 'Agrandir le texte'; }
   const wb = $('#wakeBtn'); if (wb){ wb.setAttribute('aria-pressed', U.wake === false ? 'false' : 'true'); wb.textContent = U.wake === false ? 'Veille auto' : 'Écran allumé'; }
   const mb = $('#modeBtn'); if (mb){ mb.textContent = SIMPLE() ? 'Mode complet' : 'Mode simplifié'; mb.setAttribute('aria-pressed', SIMPLE() ? 'true' : 'false'); mb.title = SIMPLE() ? 'Revenir au mode complet' : 'Passer en mode simplifié'; }
