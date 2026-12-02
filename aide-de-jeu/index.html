@@ -661,6 +661,11 @@ details.tafter[open]>summary::after,details.tstfold[open]>summary::after{content
 .qrbox{background:#fff;padding:10px;border-radius:8px;max-width:340px;margin:12px auto 6px}
 .qrbox svg{display:block;width:100%;height:auto}
 .qrvid{display:block;width:100%;max-height:60vh;background:#000;border-radius:8px;margin-top:8px;object-fit:cover}
+.twp{border:1px solid var(--line);border-left:3px solid var(--race);border-radius:var(--r);background:var(--sunk);padding:8px 10px;margin:6px 0}
+.twp-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.twp-h b{font-family:var(--f-display)}
+.twp-s{font-size:13px;margin-top:3px}
+.twp-k{font-size:13px;margin-top:3px;color:var(--muted)}
 </style><style>.homelnk{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:6px;border:1px solid var(--line,#d0d8e1);color:inherit;text-decoration:none;font-size:16px;line-height:1;flex:none;align-self:center}.homelnk:hover{border-color:currentColor}</style></head><body>
 
 <div class="hud">
@@ -1520,11 +1525,12 @@ function applyAct(u, kind, extra, opt){
   logA(n + ' : ' + txt, 'act');
   U.flow = {};
   /* règle 2.7.1 : une capacité active peut suivre l'action. S'il en reste une utilisable, l'activation reste ouverte. */
-  if (!opt.noPost && u.loc === 'table' && postList(u).length){
-    S.actOpen = {uid:u.id, ph:S.phase, kind, x:extra == null ? null : extra, txt, snap, used0:JSON.stringify(S.used)};
+  const wp = !!opt.weapons && u.loc === 'table' && (kind === 'ranged' || kind === 'cc' || (kind === 'charge' && extra === 'ok'));
+  if (!opt.noPost && u.loc === 'table' && (wp || postList(u).length)){
+    S.actOpen = {uid:u.id, ph:S.phase, kind, x:extra == null ? null : extra, txt, snap, used0:JSON.stringify(S.used), wp};
     save(); U.sel = u.id; saveU(); render();
     requestAnimationFrame(() => { const el = document.getElementById('actOpen'); if (el && !el.closest('.pop')) el.scrollIntoView({behavior:'smooth', block:'start'}); });
-    toast(n + ' : ' + txt + ' enregistré. Capacités possibles après l’action, puis « Fin de l’activation ».');
+    toast(wp ? n + ' : ' + txt + '. Joue l’action, puis « Fin de l’action ».' : n + ' : ' + txt + ' enregistré. Capacités possibles après l’action, puis « Fin de l’activation ».');
     return;
   }
   S.actOpen = null; save();
@@ -4474,9 +4480,47 @@ function postList(u){
     out.push([c.id, a, c.id]); }));
   return out;
 }
+/* armes utilisables pour l'action en cours (tir ou corps à corps) */
+function tWpnLine(u, w, n){
+  const sd = w.s_dice ? ` · Surge ${esc([].concat(w.surge_type || []).join('/') || '—')} ${esc(w.s_dice)}` : '';
+  const kw = (w.keywords || []).filter(k => !/^SPECIALIST$/i.test(k));
+  const who = n != null ? n + ' fig.' : w.specialist || (w.keywords || []).some(k => /^SPECIALIST$/i.test(k)) ? '1 fig.' : u.alive + ' fig.';
+  const nr = nearTxt(w, 'r'), lk = nearTxt(w, 'lock');
+  return `<div class="twp"><div class="twp-h"><b>${esc(w.name)}</b><span class="small muted">${who}</span></div>
+    <div class="twp-s mono">${w.rng === 'E' ? 'Mêlée (E)' : esc(w.rng) + '"'} · ${esc(w.target)} · RoA ${esc(w.roa)} · Hit ${esc(w.hit)}${sd} · Dmg ${esc(w.dmg)}</div>
+    ${kw.length ? `<div class="twp-k">${linkify(kw.join(' · '))}</div>` : ''}
+    ${nr ? `<div class="small">À ${NEAR_R(w)}" ou moins : ${linkify(nr)}</div>` : ''}${lk ? `<div class="small">Contre la cible verrouillée : ${linkify(lk)}</div>` : ''}</div>`;
+}
+function tWeaponsHTML(u, kind){
+  const ph = kind === 'ranged' ? 'ASSAULT' : 'COMBAT';
+  const all = weaponsOf(u, true).filter(w => (w.phase || 'ASSAULT') === ph), now = weaponsOf(u).filter(w => (w.phase || 'ASSAULT') === ph);
+  const ok = [], ko = [];
+  all.forEach(w => { const nw = now.find(x => x.key === w.key); if (!nw) ko.push([w, u.siege ? 'hors SIEGE MODE seulement' : 'en SIEGE MODE seulement']);
+    else if (ph === 'ASSAULT' && u.engaged && hasKw(w.keywords, 'BULKY')) ko.push([w, 'BULKY : pas de tir en étant engagée']);
+    else ok.push(nw); });
+  const t = kind === 'ranged' ? 'Armes de tir utilisables' : kind === 'charge' ? 'Armes de corps à corps (rappel pour la phase de Combat)' : 'Armes de corps à corps utilisables';
+  /* SPECIALIST qui remplace une arme : une seule figurine change d'arme, les autres gardent l'arme de base */
+  const d = udef(u), rows = [];
+  ok.forEach(w => { const up = (d.upgrades || {})[w.key];
+    if (up && up.upgrade_kind === 'WEAPON_REPLACEMENT' && up.specialist && u.alive > 1){
+      const base = weaponsOf(Object.assign({}, u, {upgrades:(u.upgrades || []).filter(k => k !== w.key)})).find(x => x.key === up.for_weapon);
+      if (base && !rows.some(r => r[0].key === base.key)) rows.push([base, u.alive - 1]);
+      rows.push([w, 1]);
+    } else rows.push([w, null]); });
+  return `<div class="tsec twps"><div class="tsh">${t}</div>${rows.map(([w, n]) => tWpnLine(u, w, n)).join('') || '<p class="small muted">Aucune arme utilisable pour cette action.</p>'}
+    ${ko.length ? `<details class="tcardab"><summary>Pas utilisables maintenant (${ko.length})</summary>${ko.map(([w, r]) => `<div class="small muted" style="margin:4px 0"><b>${esc(w.name)}</b> : ${esc(r)}</div>`).join('')}</details>` : ''}</div>`;
+}
 function actOpenHTML(){
   const o = S.actOpen; if (!o) return ''; const u = findU(o.uid); if (!u) return '';
   const L = postList(u), own = L.filter(r => !r[2]), cards = L.filter(r => r[2]);
+  if (o.wp){
+    const ttl = o.kind === 'ranged' ? 'Tir' : o.kind === 'charge' ? 'Charge réussie' : 'Combat';
+    return `<div class="panel tpanel actopen" id="actOpen"><h2>${ttl} : ${esc(unitName(u))}</h2>
+      ${tWeaponsHTML(u, o.kind)}
+      ${own.length || cards.length ? `<div class="tsec"><div class="tsh">Capacités juste après l’action</div>${own.map(r => tAbRow(r[0], r[1], r[2])).join('')}
+        ${cards.length ? `<details class="tcardab" ${own.length ? '' : 'open'}><summary>Cartes utilisables sur l’unité active (${cards.length})</summary>${cards.map(r => tAbRow(r[0], r[1], r[2])).join('')}</details>` : ''}</div>` : ''}
+      <div class="tbtns" style="margin-top:10px"><button class="btn pri" data-tactend="1">Fin de l’action</button><button class="btn ghost" data-tactundo="1">Annuler</button></div></div>`;
+  }
   return `<div class="panel tpanel actopen" id="actOpen"><h2>Après l’action : ${esc(unitName(u))}</h2>
     <p class="small"><b>${esc(o.txt || '')}</b> enregistré. Tu peux encore utiliser une capacité <b>juste après l’action</b> (règle 2.7.1), puis termine l’activation.</p>
     ${own.map(r => tAbRow(r[0], r[1], r[2])).join('')}
@@ -4605,7 +4649,7 @@ function tableHook(){
   if (S.actOpen){
     const o = S.actOpen, u = findU(o.uid);
     if (!u || o.ph !== S.phase || S.passed.me || u.loc !== 'table'){ S.actOpen = null; save(); }
-    else if (JSON.stringify(S.used) !== o.used0 && !postList(u).length && !(pop && POP.stack.some(x => x.html && !x.tsheet && !x.tscore))){ actFinish(true); return; }
+    else if (!o.wp && JSON.stringify(S.used) !== o.used0 && !postList(u).length && !(pop && POP.stack.some(x => x.html && !x.tsheet && !x.tscore))){ actFinish(true); return; }
   }
   const top = POP.stack[POP.stack.length - 1];
   if (pop && top && top.tsheet){
@@ -4646,7 +4690,7 @@ document.addEventListener('click', e => {
   if (d.tcinfo){ const c = S.cards.find(x => x.id === d.tcinfo); if (c){ openSheet(cardInfoHTML(c)); linkifyDOM(pop); } return; }
   if (d.tfiche){ const u = findU(d.tfiche); POP.stack.push({html:unitFicheHTML(u)}); renderPop(); if (pop) pop.classList.add('wide'); linkifyDOM(pop); return; }
   if (d.tact){ const u = findU(T.open); if (!u) return; U.sel = u.id;
-    if (d.tact === 'deploy') doDeploy(u, d.x); else if (d.tact === 'wormback') wormBack(u, d.x); else applyAct(u, d.tact, d.x);
+    if (d.tact === 'deploy') doDeploy(u, d.x); else if (d.tact === 'wormback') wormBack(u, d.x); else applyAct(u, d.tact, d.x, {weapons:true});
     const top = POP.stack[POP.stack.length - 1]; if (pop && top && top.tsheet && !S.actOpen) closePop();
     if (!S.actOpen) T.open = null; return; }
   if (d.tuse){ const [h, k] = d.tuse.split('|'); const r = ABREG[h + '|' + k]; if (!r) return;
