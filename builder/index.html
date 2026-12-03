@@ -353,6 +353,7 @@ button.group-h[aria-expanded="false"]>span:first-child::before{content:"▸ "}
 @media (max-width:700px){.plan .pt thead{display:none}.plan .pt tr{display:grid;border-bottom:1px solid var(--line);padding:6px 0}.plan .pt td{border:0;padding:2px 0}.plan .pt td[data-l]::before{content:attr(data-l);font-weight:600;color:var(--muted)}}
 .qrbox{background:#fff;padding:10px;border-radius:8px;max-width:320px;margin:8px 0}
 .qrbox svg{display:block;width:100%;height:auto}
+.qrside .btn[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:var(--bg,#fff)}
 .gen-card .why{gap:2px;background:var(--surface-2)}
 .coprop{border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:6px;padding:8px 12px;margin:10px 0;background:var(--surface-2)}
 .coprop h3 .ok{color:var(--ok)}.coprop h3 .err{color:var(--err)}
@@ -2683,7 +2684,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.clos
 document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-act="cardopt"]');if(!b)return;ev.stopImmediatePropagation();ev.preventDefault();
   const d=b.closest('details');if(d)d.open=false;openCardOpt();},true);
 
-/* ---------- QR code de la liste pour l'adversaire (fenêtre Jouer / partager) ---------- */
+/* ---------- QR codes de la liste (fenêtre Jouer / partager) : pour l'adversaire ou pour moi ---------- */
 /* ---------- QR code (mode octets, correction L ou M), sans dépendance : QR.svg(texte) ---------- */
 const QR = (() => {
   const ECC = {L:[-1,7,10,15,20,26,18,20,24,30,18,20,24,26,30,22,24,28,30,28,28,28,28,30,30,26,28,30,30,30,30,30,30,30,30,30,30,30,30,30,30],
@@ -2783,12 +2784,19 @@ async function zDec(code){
 
 const _openShareQR=openShare;
 openShare=function(){_openShareQR();const L=curList();if(!L.units.length)return;const b=document.querySelector('#tov-body .sharedlg');if(!b)return;
+  const TXT={opp:'Ton adversaire scanne ce QR code avec l’appareil photo de son téléphone : ta liste s’ouvre dans son aide de jeu, comme liste adverse.',
+    me:'Scanne ce QR code avec ton téléphone (appareil photo, ou « Scanner ma liste » dans l’aide de jeu) : la liste s’ouvre dans ton aide de jeu, comme ta liste.'};
   const box=document.createElement('div');
-  box.innerHTML='<h3>Pour ton adversaire</h3><p class="tags">Il scanne ce QR code avec l’appareil photo de son téléphone : ta liste s’ouvre dans son aide de jeu, comme liste adverse.</p><div class="qrbox" id="share-qr"><p class="tags">Création du QR code…</p></div>';
+  box.innerHTML='<h3>QR code de la liste</h3><div class="row qrside" role="group" aria-label="Pour qui"><button class="btn" data-qrside="opp" aria-pressed="true">Pour mon adversaire</button><button class="btn" data-qrside="me" aria-pressed="false">Pour moi</button></div><p class="tags" id="share-qr-txt">'+TXT.opp+'</p><div class="qrbox" id="share-qr"><p class="tags">Création du QR code…</p></div>';
   b.appendChild(box);
   const f=listFile();delete f.saved;const s=JSON.stringify(f);
-  zEnc(s).then(z=>{const link=SITE+'aide-de-jeu/'+(z?'#oppz='+z:'#opp='+b64u.enc(s));const el=document.getElementById('share-qr');if(!el)return;
-    try{el.innerHTML=QR.svg(link,{ecl:'L',label:'QR code de ta liste'});}catch(e){el.innerHTML='<p class="tags">Liste trop longue pour un QR code.</p>';}});
+  zEnc(s).then(z=>{const draw=side=>{const el=document.getElementById('share-qr');if(!el)return;
+      const link=SITE+'aide-de-jeu/'+(z?'#'+side+'z='+z:'#'+side+'='+b64u.enc(s));
+      document.getElementById('share-qr-txt').textContent=TXT[side];
+      box.querySelectorAll('[data-qrside]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.qrside===side?'true':'false'));
+      try{el.innerHTML=QR.svg(link,{ecl:'L',label:side==='me'?'QR code de ma liste, pour moi':'QR code de ta liste, pour ton adversaire'});}catch(e){el.innerHTML='<p class="tags">Liste trop longue pour un QR code.</p>';}};
+    box.addEventListener('click',e=>{const t=e.target.closest('[data-qrside]');if(t){e.preventDefault();draw(t.dataset.qrside);}});
+    draw('opp');});
 };
 
 
