@@ -5157,12 +5157,14 @@ async function openQrMe(){
 }
 let qrStream = null, qrTimer = null;
 function qrStop(){ clearTimeout(qrTimer); qrTimer = null; if (qrStream){ qrStream.getTracks().forEach(t => t.stop()); qrStream = null; } }
+const QR_NOSCAN_ME = `<p>Ce navigateur ne sait pas lire les QR codes dans la page.</p><p class="small">Utilise l’<b>appareil photo de ton téléphone</b> sur le QR code « Pour moi » du builder : le lien s’ouvre et ta liste se charge directement.</p>`;
 const QR_NOSCAN = `<p>Ce navigateur ne sait pas lire les QR codes dans la page.</p><p class="small">Utilise l’<b>appareil photo de ton téléphone</b> sur son QR code : le lien s’ouvre et sa liste se charge directement comme liste adverse.</p>`;
-async function openScan(){
+async function openScan(side){
+  side = side === 'me' ? 'me' : 'opp'; const ttl = side === 'me' ? 'Scanner ma liste' : 'Scanner sa liste';
   let ok = 'BarcodeDetector' in window && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
   if (ok){ try { const f = await BarcodeDetector.getSupportedFormats(); if (f && f.length && !f.includes('qr_code')) ok = false; } catch(e){} }
-  if (!ok){ openSheet(`<h3 class="fiche-t">Scanner sa liste</h3>${QR_NOSCAN}`); return; }
-  openSheet(`<h3 class="fiche-t">Scanner sa liste</h3><p class="small">Vise le QR code affiché par son aide de jeu ou son builder.</p>
+  if (!ok){ openSheet(`<h3 class="fiche-t">${ttl}</h3>${side === 'me' ? QR_NOSCAN_ME : QR_NOSCAN}`); return; }
+  openSheet(`<h3 class="fiche-t">${ttl}</h3><p class="small">${side === 'me' ? 'Vise le QR code « Pour moi » ou « Pour mon adversaire » affiché par ton builder.' : 'Vise le QR code affiché par son aide de jeu ou son builder.'}</p>
     <video id="qrVid" class="qrvid" playsinline muted></video><p class="small muted" id="qrMsg">Ouverture de la caméra…</p>`);
   if (pop) pop.classList.add('wide');
   const msg = t => { const e = document.getElementById('qrMsg'); if (e) e.textContent = t; };
@@ -5173,16 +5175,17 @@ async function openScan(){
   const det = new BarcodeDetector({formats:['qr_code']});
   const tick = async () => {
     if (!document.getElementById('qrVid')){ qrStop(); return; }
-    try { const r = await det.detect(v); if (r && r.length){ const val = r[0].rawValue; qrStop(); closePop(); qrUse(val); return; } } catch(e){}
+    try { const r = await det.detect(v); if (r && r.length){ const val = r[0].rawValue; qrStop(); closePop(); qrUse(val, side); return; } } catch(e){}
     qrTimer = setTimeout(tick, 250);
   };
   tick();
 }
-async function qrUse(val){
+async function qrUse(val, side){
   const m = String(val || '').match(/#(me|opp|mez|oppz|list)=([A-Za-z0-9_-]+)/);
   if (!m){ toast('Ce QR code ne contient pas de liste.'); return; }
   let txt; try { txt = /z$/.test(m[1]) ? await zDec(m[2]) : handDecode(m[2]); JSON.parse(txt); } catch(e){ toast('QR code illisible.'); return; }
-  loadOpp(txt);
+  if (side === 'me') location.hash = '#me=' + handEncode(txt); /* même chemin qu'un lien du builder : confirmation si une partie est en cours */
+  else loadOpp(txt);
 }
 
 /* ================= Préparer le match (à partir de sa liste) ================= */
@@ -5267,8 +5270,8 @@ function prepPrint(){
   const _rs = renderGame;
   renderGame = function(){
     return _rs()
-      .replace('<div class="row"><input type="file" id="fileMe"', `<div class="row" style="margin-bottom:10px"><button class="btn" data-qrme="1">QR de ma liste</button><span class="small muted">À scanner par ton adversaire.</span></div><div class="row"><input type="file" id="fileMe"`)
-      .replace('<div class="row"><input type="file" id="fileOpp"', `<div class="row" style="margin-bottom:10px"><button class="btn" data-qrscan="1">Scanner sa liste</button>${S.opp.units.length ? '<button class="btn pri" data-prep="1">Préparer le match</button>' : ''}</div><div class="row"><input type="file" id="fileOpp"`);
+      .replace('<div class="row"><input type="file" id="fileMe"', `<div class="row" style="margin-bottom:10px"><button class="btn" data-qrme="1">QR de ma liste</button><button class="btn" data-qrscan="me">Scanner ma liste</button></div><p class="small muted" style="margin:-4px 0 10px">QR de ma liste : à scanner par ton adversaire. Scanner ma liste : QR code fait dans le builder.</p><div class="row"><input type="file" id="fileMe"`)
+      .replace('<div class="row"><input type="file" id="fileOpp"', `<div class="row" style="margin-bottom:10px"><button class="btn" data-qrscan="opp">Scanner sa liste</button>${S.opp.units.length ? '<button class="btn pri" data-prep="1">Préparer le match</button>' : ''}</div><div class="row"><input type="file" id="fileOpp"`);
   };
 })();
 /* lien compressé collé dans les zones de texte */
@@ -5282,7 +5285,7 @@ document.addEventListener('click', e => {
   const t = e.target.closest('[data-qrme],[data-qrscan],[data-qrcopy],[data-qrshare],[data-prep],[data-prepprint]'); if (!t) return;
   e.stopPropagation(); e.preventDefault(); const d = t.dataset;
   if (d.qrme) openQrMe();
-  else if (d.qrscan) openScan();
+  else if (d.qrscan) openScan(d.qrscan);
   else if (d.prep) openPrep();
   else if (d.prepprint) prepPrint();
   else if (d.qrcopy){ try { navigator.clipboard.writeText(d.qrcopy).then(() => toast('Lien copié.'), () => toast('Copie refusée par le navigateur.')); } catch(err){ toast('Copie refusée par le navigateur.'); } }
