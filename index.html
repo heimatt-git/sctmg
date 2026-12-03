@@ -11,16 +11,16 @@
 <style>
 :root{
   --bg:#e9edf1; --surface:#ffffff; --sunk:#f3f5f8; --ink:#141c25; --muted:#586574; --line:#d0d8e1;
-  --accent:#965800; --accent-ink:#fff; --zerg:#8a3fa0; --terran:#2c6bc0; --protoss:#b08600;
+  --accent:#965800; --accent-ink:#fff; --zerg:#8a3fa0; --terran:#B5561C; --protoss:#b08600;
   --f-display:"Chakra Petch","Segoe UI",system-ui,sans-serif;
   --f-body:"Barlow","Segoe UI",system-ui,-apple-system,sans-serif;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#0e1319; --surface:#161e27; --sunk:#111821; --ink:#e2e8ee; --muted:#93a1b0; --line:#2a3644;
-  --accent:#f0a43c; --accent-ink:#141c25; --zerg:#c47ddb; --terran:#6fa8ff; --protoss:#e8c14f; color-scheme:dark}}
+  --accent:#f0a43c; --accent-ink:#141c25; --zerg:#c47ddb; --terran:#F0925A; --protoss:#e8c14f; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0e1319; --surface:#161e27; --sunk:#111821; --ink:#e2e8ee; --muted:#93a1b0; --line:#2a3644;
-  --accent:#f0a43c; --accent-ink:#141c25; --zerg:#c47ddb; --terran:#6fa8ff; --protoss:#e8c14f; color-scheme:dark}
+  --accent:#f0a43c; --accent-ink:#141c25; --zerg:#c47ddb; --terran:#F0925A; --protoss:#e8c14f; color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.5}
 .wrap{max-width:1040px;margin:0 auto;padding:40px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px))}
@@ -56,7 +56,7 @@ footer a{color:inherit}
 :root[data-skin="terran"]{
   --bg:#030813; --surface:#08172f; --sunk:#06122a; --surface-2:#06122a; --ink:#cfe6ff; --muted:#7fa6d0; --line:#1f63b5;
   --accent:#ffb23b; --ok:#7de08a; --ok-bg:#10261a; --warn:#ffb23b; --warn-bg:#2a2210; --bad:#ff7b47; --err:#ff7b47; --err-bg:#2a1710;
-  --zerg:#c98be3; --terran:#46b4ff; --protoss:#e2b642;
+  --zerg:#c98be3; --terran:#ff8c2e; --protoss:#e2b642;
   --zone:#3a2228; --zone-line:#a05a64; --terrain:#8a6a33; --terrain-ink:#fff7e6; --high:#1c3247; --me:#6fa8ff; --opp:#ef8a6c; --fly:#b493e6; --ground:#3a4654; --hint:#5fcf95; --tpl:#f0b84a;
   color-scheme:dark}
 :root[data-skin="terran"] body{background:radial-gradient(ellipse at 50% -5%,#0f2c58 0%,#07142b 45%,#030813 100%) fixed;color:var(--ink)}
