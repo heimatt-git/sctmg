@@ -1551,6 +1551,8 @@ function applyAct(u, kind, extra, opt){
   S.actOpen = null; save();
   endAct(u, kind, extra, txt);
 }
+/* liste des unités à activer : onglet Sur la table ou onglet Phase */
+function pickSel(){ return U.tab === 'table' ? '#tMine' : '#blkPick'; }
 /* fin de l'activation : la main passe à l'adversaire */
 function endAct(u, kind, extra, txt){
   const n = unitName(u);
@@ -1558,9 +1560,10 @@ function endAct(u, kind, extra, txt){
   if (!S.passed.opp) S.oppTurn = true;
   save();
   const ch = childOf(u);
-  if (SIMPLE()){ const nx = ch || simpleList().find(x => !x.act[S.phase] && x.id !== u.id); U.sel = nx ? nx.id : null; saveU(); render();
-    requestAnimationFrame(() => { const el = document.querySelector(oppTurnNow() ? '.turnbar' : nx ? '#blkAct' : '#blkPick'); if (el) el.scrollIntoView({behavior:'smooth', block:'start'}); });
-    toastUndo(n + ' : ' + txt + ' enregistré.' + (!S.passed.opp ? ' Tour adverse.' : '') + (nx ? ' Suivante : ' + unitName(nx) + '.' : ' Toutes tes unités ont joué.'));
+  if (SIMPLE()){ /* pas de présélection : seule une unité liée (childOf) enchaîne directement */
+    const nx = ch || null, left = simpleList().some(x => !x.act[S.phase] && x.id !== u.id); U.sel = nx ? nx.id : null; saveU(); render();
+    requestAnimationFrame(() => { const el = document.querySelector(oppTurnNow() ? '.turnbar' : nx ? '#blkAct' : pickSel()); if (el) el.scrollIntoView({behavior:'smooth', block:'start'}); });
+    toastUndo(n + ' : ' + txt + ' enregistré.' + (!S.passed.opp ? ' Tour adverse.' : '') + (nx ? ' Suivante : ' + unitName(nx) + '.' : left ? '' : ' Toutes tes unités ont joué.'));
     return; }
   render();
   if (kind === 'charge' && extra === 'ok'){ const ab = abilitiesOf(u).filter(a => /successful Charge/i.test(a.text || '')); toast(ab.length ? 'Charge réussie : pense à ' + ab.map(a => nm(a.key, a)).join(', ') + ' !' : 'Charge réussie : ' + n + ' est engagée.'); }
@@ -4471,7 +4474,7 @@ function renderTable(){
   if (S.actOpen) h += actOpenHTML();
   if (act && oppTurnNow()) h += tReactions();
   h += stukovTableHTML();
-  h += `<div class="panel tpanel"><h2>Mes unités</h2><p class="small muted">Touche une unité : ce qu’elle peut faire maintenant. Appui long : PV et statuts.</p>${tSide(S.units, true)}</div>`;
+  h += `<div class="panel tpanel" id="tMine"><h2>Mes unités</h2><p class="small muted">Touche une unité : ce qu’elle peut faire maintenant. Appui long : PV et statuts.</p>${tSide(S.units, true)}</div>`;
   h += `<div class="panel tpanel"><h2>Adversaire</h2>${S.opp.units.length ? tSide(S.opp.units, false) : '<p class="muted small">Aucune unité adverse : ajoute sa liste dans l’onglet Partie.</p>'}</div>`;
   return h;
 }
@@ -4843,7 +4846,7 @@ document.addEventListener('click', e => {
   if (d.kw){ openKw(t); return; }
   if (t.id === 'popClose' || t.id === 'popClose2'){ closePop(); return; }
   if (d.burpick){ const u = findU(d.burpick); const prev = snapSt(u, ['burrowed']); setBur(u, true, 'Rapid Burrowing'); const e = (S.spent || []).filter(x => x.key === 'RAPID_BURROWING').pop(); if (e) e.bur = {uid:u.id, prev}; save(); closePop(); render(); toast(unitName(u) + ' est BURROWED.'); return; }
-  if (d.turn){ S.oppTurn = d.turn === 'opp'; save(); render(); requestAnimationFrame(() => { const el = document.querySelector(!oppTurnNow() && U.sel ? '#blkAct' : '.turnbar'); if (el) el.scrollIntoView({behavior:'smooth', block:'start'}); }); return; }
+  if (d.turn){ S.oppTurn = d.turn === 'opp'; if (!S.oppTurn){ U.sel = null; saveU(); } save(); render(); requestAnimationFrame(() => { const el = document.querySelector(!oppTurnNow() ? pickSel() : '.turnbar') || $('.turnbar'); if (el) el.scrollIntoView({behavior:'smooth', block:'start'}); }); return; }
   if (d.oppact){ logA('L’adversaire active une unité', 'pass'); save(); toast('Noté. Toujours à l’adversaire.'); return; }
   if (d.mkpick){ const [mid, w] = d.mkpick.split('|'); const mk = S.markers.find(x => x.id === +mid); if (mk){ mk.pick = mk.pick === w ? null : w; save(); render(); } return; }
   if (d.tokdel){ delTok(d.tokdel); save(); render(); return; }
