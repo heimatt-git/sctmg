@@ -354,6 +354,12 @@ button.group-h[aria-expanded="false"]>span:first-child::before{content:"▸ "}
 .qrbox{background:#fff;padding:10px;border-radius:8px;max-width:320px;margin:8px 0}
 .qrbox svg{display:block;width:100%;height:auto}
 .gen-card .why{gap:2px;background:var(--surface-2)}
+.coprop{border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:6px;padding:8px 12px;margin:10px 0;background:var(--surface-2)}
+.coprop h3 .ok{color:var(--ok)}.coprop h3 .err{color:var(--err)}
+.cohd .row{align-items:end}
+.cohd input[type=checkbox]{flex:none;width:auto}
+.cohd .up{display:inline-flex;align-items:center;gap:6px;max-width:none}
+.cohd .ups{display:flex;flex-wrap:wrap;gap:6px}
 </style><style>/* ---------- skin Terran commun (accueil, builder, règles en images) ---------- */
 .skinbtn{border:1px solid var(--line);background:var(--sunk,var(--surface-2,transparent));color:var(--ink);border-radius:6px;padding:6px 10px;min-height:32px;font-family:var(--f-display);font-weight:600;font-size:12px;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;cursor:pointer}
 :root[data-skin="terran"]{
@@ -642,6 +648,7 @@ function renderList(){
     <span class="spacer"></span>
     ${actionsHTML(`<button class="btn primary" data-act="fiche">Fiche PDF / image</button>
     <button class="btn primary" data-act="share">Jouer / partager</button>
+    <button class="btn" data-act="cardopt">Optimiser les cartes</button>
     <button class="btn" data-act="cards">Cartes de référence</button>
     <button class="btn" data-act="recap">Copier le récap</button>
     <button class="btn" data-act="export-list">Exporter la liste</button>
@@ -1004,7 +1011,7 @@ function generate(opts){
   });
   // évaluation + filtres
   const out=[];let refO=0,refE=0;
-  cands.forEach(cd=>{
+  const evalCand=cd=>{
     const F=R.faction_cards[cd.fk];let off=0,ehp=0;const roles=new Set();let det=[F,...cd.L.tactical.map(k=>R.tactical_cards[k])].some(detects)||(cd.L.creep&&detects(R.creep_cards[cd.L.creep]));
     const res=(F.resource_generated||0)+cd.L.tactical.reduce((s,k)=>s+(R.tactical_cards[k].resource_generated||0),0);
     const sy=synergy(R,F,cd.L,res);const synNotes=[];let impTot=0,ecBest=0;
@@ -1090,12 +1097,23 @@ function generate(opts){
     const stF=per.reduce((s,p)=>s+gStyleF(p.u,p.c,cd.stl)*p.c.mineral_cost,0)/Math.max(1,per.reduce((s,p)=>s+p.c.mineral_cost,0));
     refO=Math.max(refO,off);refE=Math.max(refE,ehp);
     out.push({...cd,off,ehp,det,need,res,gas,roles:[...roles],per,sy,synNotes:[...new Set(synNotes)],heroIn,fill,r1,totSup,nU:per.length,stF});
-  });
+  };
+  cands.forEach(evalCand);
+  const scoreAll=()=>{
   out.forEach(x=>{const dm=prof.hidden?(x.det?1.1:0.9):1;x.sO=refO?x.off/refO:0;x.sE=refE?x.ehp/refE:0;x.resR=x.sy.cov;
     x.redB=opts.roles.includes('LIFESAVER')?Math.min(0.06,0.03*x.sy.red):0;x.creepB=Math.min(0.08,0.02*x.sy.onCreepN*x.sy.creepLevel);x.distinct=new Set(x.L.tactical).size;x.dups=x.L.tactical.length-x.distinct;x.divB=divMode==='allow'?0:Math.min(0.08,0.012*x.distinct)-0.03*x.dups;x.favIn=new Set(x.per.filter(p=>p.fav).map(p=>p.e.key)).size;x.favB=favMode==='prefer'?Math.min(0.15,0.04*x.favIn):0;x.score=(0.6*x.sO+0.4*x.sE)*dm+0.05*x.resR+x.redB+x.creepB+x.favB+x.divB;x.dm=dm;});
   const refS=Math.max(1,...out.map(x=>x.totSup)),refN=Math.max(1,...out.map(x=>x.nU)),refF={};out.forEach(x=>{refF[x.stl]=Math.max(refF[x.stl]||0,x.stF);});
   out.forEach(x=>{x.sFill=r1?x.fill/r1:1;x.sPres=0.5*x.totSup/refS+0.5*x.nU/refN;x.sStyle=x.stl==='bal'?0:x.stF/(refF[x.stl]||1);
     x.score+=0.06*x.sFill+0.06*x.sPres+(x.stl==='bal'?0:0.3*x.sStyle);});
+  };
+  scoreAll();
+  /* v22 : pour les meilleures listes, cartes choisies par l'optimiseur (ressource vraiment utile + capacités utiles aux unités) */
+  {out.sort((a,b)=>b.score-a.score);const n0=out.length;
+    out.slice(0,60).forEach(x=>{let S;try{S=coSearch({race,fk:x.fk,units:x.L.units,lim,priority:'bal',lockCreep:null,lockTac:[]});}catch(e){return;}
+      const b=S.res[0];if(!b||b.fk!==x.fk)return;const sig=coSig(b);if(sig===coSig({fk:x.fk,creep:x.L.creep||null,tactical:x.L.tactical}))return;
+      const before=out.length;evalCand({fk:x.fk,L:{units:x.L.units,tactical:b.tactical.slice(),creep:b.creep},spent:x.spent,stl:x.stl});
+      if(out.length>before)out[out.length-1].coOpt=true;});
+    if(out.length>n0)scoreAll();}
   out.sort((a,b)=>favMode==='force'?(b.favIn-a.favIn)||(b.score-a.score):b.score-a.score);
   // diversité : pas deux listes avec exactement les mêmes unités
   /* diversité : au moins 40 % d'unités différentes d'une liste à l'autre (puis 25 %, puis simple dédoublonnage) */
@@ -1108,7 +1126,9 @@ function generate(opts){
     const dm=x.per.reduce((s,p)=>{const g=gProf(p.u,p.c);return [s[0]+g.melee*p.o,s[1]+g.ranged*p.o];},[0,0]);
     const imp=x.per.filter(p=>impactOf(p.u)).length,lr=x.per.filter(p=>gProf(p.u,p.c).mxR>=18).length;
     x.why=[`${GSTYLE_FR[x.stl]||'Équilibrée'} · dégâts surtout ${dm[0]>dm[1]?'au corps à corps':'au tir'}${imp?` · ${imp} unité${imp>1?'s':''} avec IMPACT`:''}${lr?` · ${lr} à longue portée (18"+)`:''}`,
-      `${x.heroIn.length?'Héros : '+x.heroIn.map(k=>nm(k,R.units[k])).join(', '):'Sans Héros'} · round 1 : ${x.fill}/${x.r1} supply${x.fill>=x.r1?' (rempli)':''} · présence : ${x.totSup} supply, ${x.nU} unités`];});
+      `${x.heroIn.length?'Héros : '+x.heroIn.map(k=>nm(k,R.units[k])).join(', '):'Sans Héros'} · round 1 : ${x.fill}/${x.r1} supply${x.fill>=x.r1?' (rempli)':''} · présence : ${x.totSup} supply, ${x.nU} unités`];
+    const cm=coMetrics(race,x.fk,x.L,lim),ba=coBestAb(race,x.L);x.cm=cm;
+    x.why.push(`Cartes : ${cm.useful} ${resName(race)} utiles par round${cm.paper>cm.useful?` (${cm.paper} sur le papier)`:''}${ba?` · ${ba.n} → ${ba.m} unité${ba.m>1?'s':''}`:''}${x.coOpt?' · cartes optimisées':''}`);});
   return {lists:pick,built,valid:out.length,prof,lim,gasCap,race,colUsed:useCol,favN:favs.size,favMode,style,r1,misSet:state.mission.r1!=null};
 }
 
@@ -2546,6 +2566,121 @@ document.addEventListener('click',ev=>{
     if(!L.units.length){m.className='msg err';m.textContent='Ajoute des unités à ta liste d’abord.';return;}
     m.className='msg';m.textContent='Dans la fenêtre d’impression, choisis « Enregistrer au format PDF » pour un PDF.';activPrint(L,DB,ACT_TR);}}
 },true);
+
+/* ---------- v22 : optimiser les cartes (ressource vraiment utile + capacités utiles aux unités) ---------- */
+const CO_TAGW='Ground|Mechanical|Biological|Zergling|Zerg|Support|Light|Armoured|Psionic|Flying|Terran|Protoss|Roach|Infested';
+function coTags(txt){const tags=new Set(),re=new RegExp('(?:active|Friendly)[, ]+(?:non-Unique )?((?:(?:Unengaged|'+CO_TAGW+')[, ]+)*)Unit','g');let m;
+  while((m=re.exec(txt||'')))(m[1].match(new RegExp(CO_TAGW,'g'))||[]).forEach(w=>tags.add(w));return tags;}
+const coIsAb=a=>a&&(a.type==='ACTIVE'||a.type==='REACTION');
+const coCost=a=>a&&a.cost?(+Object.values(a.cost)[0]||0):0;
+/* ce que la liste peut payer et sur quoi les cartes peuvent agir */
+function coUnits(R,units){return units.map(e=>{const u=R.units[e.key];if(!u)return null;const c=u.composition_options[e.comp]||u.composition_options[0];
+  const abs=[...Object.values(u.abilities||{}),...(e.up||[]).map(k=>(u.upgrades||{})[k])].filter(coIsAb);
+  const ws=Object.values(u.weapons||{});
+  return {key:e.key,u,c,costs:abs.map(coCost).filter(v=>v>0),melee:ws.some(w=>w.phase==='COMBAT'),ranged:ws.some(w=>(w.phase||'ASSAULT')==='ASSAULT'),
+    imp:[...Object.values(u.abilities||{})].some(a=>/IMPACT/.test(a&&a.text||'')),shield:!!(u.stats&&u.stats.shield)};}).filter(Boolean);}
+function coMatch(x,a){const tx=a.text||'';
+  for(const t of coTags(tx)){if(t==='Support'){if(x.u.army_slot!=='SUPPORT')return false;}else if(t==='Zergling'||t==='Roach'){if(!x.key.includes(t))return false;}
+    else if(['Zerg','Terran','Protoss'].includes(t)){if(!(x.u.faction_tags||[]).includes(t))return false;}else if(!(x.u.combat_tags||[]).includes(t))return false;}
+  if(/Close Combat Weapon/i.test(tx)&&!x.melee)return false;if(/Ranged Weapon/i.test(tx)&&!x.ranged)return false;
+  if(/IMPACT/.test(tx)&&!x.imp)return false;if(/Shielded/i.test(tx)&&!x.shield)return false;return true;}
+/* valeur des capacités d'une carte pour ces unités (0 à ~1,3) */
+function coCardEff(card,X){const out=[];
+  Object.entries(card.abilities||{}).forEach(([ak,a])=>{if(!coIsAb(a)||/^During Army Building/.test(a.text||''))return;
+    if(a.builder_effect&&a.builder_effect.kind==='cost_reduction')return;
+    const tx=a.text||'';const onUnit=/\bactive\b[^.]*\bUnit/i.test(tx)||coTags(tx).size>0;let m=0,v;
+    if(!onUnit){v=0.5;}else{m=X.filter(x=>coMatch(x,a)).length;v=m?0.4+0.6*Math.min(1,m/3):0;}
+    out.push({k:ak,a,m,v,onUnit});});
+  out.sort((p,q)=>q.v-p.v);const v=out.length?out[0].v+0.3*out.slice(1).reduce((s,o)=>s+o.v,0):0;return {v,abs:out};}
+/* ressource vraiment utilisable par round : une carte à 2 ne vaut 2 que s'il y a une capacité à 2 à payer ; le surplus est perdu */
+function coUseful(resList,X,reds,no2){const big=[];if(!no2)X.forEach(x=>x.costs.forEach(c=>{if(c>=2)big.push(c);}));big.sort((a,b)=>b-a);
+  const demand=X.reduce((s,x)=>s+x.costs.reduce((a,b)=>a+b,0),0);let u=0,bi=0;
+  resList.slice().sort((a,b)=>b-a).forEach(r=>{if(r<=0)return;if(r>=2&&bi<big.length){u+=Math.min(r,big[bi]);bi++;}else u+=1;});
+  return {useful:Math.min(demand,u+reds),paper:resList.reduce((a,b)=>a+b,0),demand};}
+function coRed(card,X){const be=Object.values(card.abilities||{}).map(a=>a.builder_effect).find(b=>b&&b.kind==='cost_reduction');if(!be)return 0;
+  return X.some(x=>(!be.target_slot||x.u.army_slot===be.target_slot)&&x.costs.length)?(be.amount||1):0;}
+/* recherche exhaustive des jeux de cartes valides pour ces unités */
+function coSearch(o){const R=DB.races[o.race],lim=o.lim,gasCap=Math.floor(lim*DB.army_building_rules.engagement_scales.Standard.gas_limit_percent/100);
+  const X=coUnits(R,o.units),need={};X.forEach(x=>need[x.u.army_slot]=(need[x.u.army_slot]||0)+x.c.supply_value);
+  const facs=o.allFac?Object.keys(R.faction_cards).filter(fk=>X.every(x=>(x.u.faction_tags||[]).every(t=>R.faction_cards[fk].faction_tags.includes(t)))):[o.fk];
+  if(!facs.includes(o.fk)&&X.every(x=>(x.u.faction_tags||[]).every(t=>R.faction_cards[o.fk].faction_tags.includes(t))))facs.unshift(o.fk);
+  const W={bal:[10,1],cp:[100,1],eff:[1,10]}[o.priority||'bal'];const lockT={};(o.lockTac||[]).forEach(k=>lockT[k]=(lockT[k]||0)+1);
+  const res=[];let leaves=0;
+  facs.forEach(fk=>{const F=R.faction_cards[fk],elig=t=>(t||[]).every(x=>F.faction_tags.includes(x));
+    if(Object.keys(lockT).some(k=>!R.tactical_cards[k]||!elig(R.tactical_cards[k].faction_tags)))return;
+    const C=Object.entries(R.tactical_cards).filter(([k,t])=>elig(t.faction_tags)).map(([k,t])=>({k,t,gas:t.gas_cost||0,r:t.resource_generated||0,sl:t.grants_army_slots||{},max:t.unique?1:3,min:lockT[k]||0,eff:coCardEff(t,X),red:coRed(t,X)}));
+    let creeps=[null];if(Object.keys(R.creep_cards||{}).length){creeps=Object.keys(R.creep_cards).filter(k=>elig(R.creep_cards[k].faction_tags)&&creepOk(F,R.creep_cards[k]));if(o.lockCreep)creeps=creeps.filter(k=>k===o.lockCreep);if(!creeps.length)return;}
+    const fRed=coRed(F,X),fEff=0;
+    creeps.forEach(ck=>{const cc=ck?R.creep_cards[ck]:null,g0=cc?(cc.gas_cost||0):0;if(g0>gasCap)return;
+      const cEff=cc?coCardEff(cc,X).v:0,cRed=cc?coRed(cc,X):0,cr=cc?(cc.resource_generated||0):0;
+      const cnt=new Array(C.length).fill(0);
+      const rec=(i,gas)=>{if(i===C.length){leaves++;
+          const avail={...F.starting_army_slots};C.forEach((c,j)=>{if(cnt[j])Object.entries(c.sl).forEach(([s,n])=>avail[s]=(avail[s]||0)+n*cnt[j]);});
+          if(Object.entries(need).some(([s,n])=>(avail[s]||0)<n))return;
+          const rl=[F.resource_generated||0];if(cr)rl.push(cr);let eff=cEff+fEff,red=fRed+cRed;const tac=[];
+          C.forEach((c,j)=>{for(let q=0;q<cnt[j];q++){rl.push(c.r);eff+=c.eff.v*(q===0?1:q===1?0.5:0.25);tac.push(c.k);}if(cnt[j])red+=c.red;});
+          const U=coUseful(rl,X,red,o.no2);const score=U.useful*W[0]+eff*W[1]-gas/1000;
+          res.push({fk,creep:ck,tactical:tac,gas,useful:U.useful,paper:U.paper,demand:U.demand,red,eff:+eff.toFixed(2),score,avail,need});return;}
+        const c=C[i];for(let n=c.min;n<=c.max;n++){const g=gas+n*c.gas;if(g>gasCap)break;cnt[i]=n;rec(i+1,g);}cnt[i]=0;};
+      rec(0,g0);});});
+  res.sort((a,b)=>b.score-a.score);
+  return {res,X,need,gasCap,leaves};}
+const coSig=p=>p.fk+'|'+(p.creep||'')+'|'+p.tactical.slice().sort().join(',');
+function coMetrics(race,fk,L,lim,no2){const R=DB.races[race],F=R.faction_cards[fk],X=coUnits(R,L.units);const cc=L.creep&&R.creep_cards[L.creep];
+  const rl=[F.resource_generated||0];if(cc&&cc.resource_generated)rl.push(cc.resource_generated);let red=coRed(F,X)+(cc?coRed(cc,X):0),eff=cc?coCardEff(cc,X).v:0;const seen={};
+  L.tactical.forEach(k=>{const t=R.tactical_cards[k];if(!t)return;rl.push(t.resource_generated||0);seen[k]=(seen[k]||0)+1;const q=seen[k]-1;eff+=coCardEff(t,X).v*(q===0?1:q===1?0.5:0.25);if(q===0)red+=coRed(t,X);});
+  const U=coUseful(rl,X,red,no2);return {useful:U.useful,paper:U.paper,demand:U.demand,eff:+eff.toFixed(2),X};}
+/* la meilleure capacité de carte pour l'explication (« Vehicle Weapons → 4 unités ») */
+function coBestAb(race,L){const R=DB.races[race],X=coUnits(R,L.units);let best=null;
+  L.tactical.forEach(k=>{const t=R.tactical_cards[k];if(!t)return;coCardEff(t,X).abs.forEach(o=>{if(o.onUnit&&o.m&&(!best||o.m>best.m))best={n:abName(o.k,o.a),m:o.m};});});return best;}
+
+/* ---------- fenêtre « Optimiser les cartes » ---------- */
+const coUI={prio:'bal',no2:false,allFac:false,lockT:{},lockC:false,props:null,undo:null,msg:''};
+function coCardsTxt(race,keys){const R=DB.races[race],c={};keys.forEach(k=>c[k]=(c[k]||0)+1);return Object.entries(c).map(([k,n])=>nm(k,R.tactical_cards[k])+(n>1?' ×'+n:'')).join(', ');}
+function coAbTxt(race,keys,X){const R=DB.races[race];return [...new Set(keys)].map(k=>{const t=R.tactical_cards[k];const ab=coCardEff(t,X).abs.filter(o=>o.v>0).map(o=>abName(o.k,o.a)+(o.onUnit?` (${o.m} unité${o.m>1?'s':''})`:''));return `<li><b>${esc(nm(k,t))}</b>${ab.length?' : '+esc(ab.join(' · ')):''}</li>`;}).join('');}
+function coValid(race,p){const keepL=state.lists[race],keepF=state.faction[race];state.lists[race]=Object.assign({},keepL,{tactical:p.tactical.slice(),creep:p.creep});state.faction[race]=p.fk;
+  let c;try{c=compute();}finally{state.lists[race]=keepL;state.faction[race]=keepF;}return !c.issues.some(x=>x[0]==='err'&&!/Minéraux/.test(x[1]));}
+function coRun(){const race=state.race,L=curList(),lim=limitOf();const lockTac=[];Object.entries(coUI.lockT).forEach(([i,on])=>{if(on&&L.tactical[+i])lockTac.push(L.tactical[+i]);});
+  const S=coSearch({race,fk:state.faction[race],units:L.units,lim,priority:coUI.prio,no2:coUI.no2,allFac:coUI.allFac,lockTac,lockCreep:coUI.lockC?L.creep:null});
+  const cur={fk:state.faction[race],creep:L.creep||null,tactical:L.tactical.slice()};const curSig=coSig(cur);const W={bal:[10,1],cp:[100,1],eff:[1,10]}[coUI.prio];
+  const m=coMetrics(race,cur.fk,L,lim,coUI.no2);const curScore=m.useful*W[0]+m.eff*W[1];
+  const props=[],seen=new Set([curSig]);for(const p of S.res){if(props.length>=3)break;const s=coSig(p);if(seen.has(s))continue;seen.add(s);if(!coValid(race,p))continue;props.push(p);}
+  coUI.props={race,props,cur,m,curScore,X:S.X,need:S.need,gasCap:S.gasCap,best:S.res[0]};}
+function coHTML(){const race=state.race,R=DB.races[race],L=curList(),rn=resName(race);const P=coUI.props;
+  let h=`<div class="sharedlg cohd"><p class="tags">Garde tes unités et cherche le meilleur jeu de cartes : le plus de ${esc(rn)} vraiment utilisables (le surplus d’une carte à 2 ${esc(rn)} est perdu si aucune capacité ne coûte 2), puis les cartes dont les capacités servent à tes unités.</p>
+    <div class="row"><label class="field"><span>Priorité</span><select data-co="prio"><option value="bal" ${coUI.prio==='bal'?'selected':''}>Équilibrée</option><option value="cp" ${coUI.prio==='cp'?'selected':''}>Max ${esc(rn)}</option><option value="eff" ${coUI.prio==='eff'?'selected':''}>Max effets</option></select></label>
+    <label class="up" style="align-self:end"><input type="checkbox" data-co="allfac" ${coUI.allFac?'checked':''}>Essayer aussi les autres Faction Cards</label>
+    <label class="up" style="align-self:end"><input type="checkbox" data-co="no2" ${coUI.no2?'checked':''}>Je n’utilise pas les capacités à 2 ${esc(rn)} ou plus</label></div>
+    ${L.tactical.length||L.creep?`<h3>Cartes à garder</h3><div class="ups">${L.tactical.map((k,i)=>`<label class="up"><input type="checkbox" data-co="lock" data-i="${i}" ${coUI.lockT[i]?'checked':''}>${esc(nm(k,R.tactical_cards[k]))}</label>`).join('')}${L.creep?`<label class="up"><input type="checkbox" data-co="lockc" ${coUI.lockC?'checked':''}>${esc(nm(L.creep,R.creep_cards[L.creep]))}</label>`:''}</div>`:''}
+    <div class="row" style="margin-top:8px"><button class="btn primary" data-co="run">Chercher</button>${coUI.undo?'<button class="btn" data-co="undo">Annuler le dernier changement</button>':''}</div>
+    ${coUI.msg?`<p class="msg ok">${esc(coUI.msg)}</p>`:''}`;
+  if(!P||P.race!==race)return h+'</div>';
+  const slotsTxt=p=>SLOTS.filter(s=>(P.need[s]||0)||(p.avail[s]||0)).map(s=>`${SLOTFR[s]} ${P.need[s]||0}/${p.avail[s]||0}`).join(' · ');
+  h+=`<h3>Ta liste</h3><p><b>${P.m.useful} ${esc(rn)} utiles</b> par round${P.m.paper>P.m.useful?` (${P.m.paper} sur le papier)`:''} · gas ${curGas()}/${P.gasCap}</p>`;
+  const better=P.props.filter(p=>p.score>P.curScore+1e-6);
+  h+=better.length?'':`<p class="msg ok">Ta liste est déjà au maximum pour cette priorité${P.props.length?' : voici des variantes à valeur égale ou proche.':'.'}</p>`;
+  P.props.forEach((p,i)=>{const add=[],rm=[],a=L.tactical.slice();p.tactical.forEach(k=>{const j=a.indexOf(k);if(j>=0)a.splice(j,1);else add.push(k);});rm.push(...a);
+    const d=p.useful-P.m.useful;
+    h+=`<div class="coprop"><h3>Proposition ${i+1} · ${p.useful} ${esc(rn)} utiles ${d?`<span class="${d>0?'ok':'err'}">(${d>0?'+':''}${d})</span>`:'(=)'}</h3>
+      <p class="tags">Gas ${p.gas}/${P.gasCap}${p.paper>p.useful?` · ${p.paper} sur le papier`:''} · slots ${esc(slotsTxt(p))}${p.fk!==P.cur.fk?` · Faction Card : <b>${esc(nm(p.fk,R.faction_cards[p.fk]))}</b>`:''}${p.creep!==P.cur.creep?` · ${R.creep_cards[p.creep]&&R.creep_cards[p.creep].virus?'Virus':'Creep'} : <b>${esc(nm(p.creep,R.creep_cards[p.creep]))}</b>`:''}</p>
+      ${add.length?`<p><b>Ajoute</b></p><ul class="tags">${coAbTxt(race,add,P.X)}</ul>`:''}${rm.length?`<p><b>Retire</b> : ${esc(coCardsTxt(race,rm))}</p>`:''}
+      <button class="btn primary" data-co="apply" data-i="${i}">Appliquer</button></div>`;});
+  return h+'</div>';}
+function curGas(){const R=DB.races[state.race],L=curList();return L.tactical.reduce((s,k)=>s+((R.tactical_cards[k]||{}).gas_cost||0),0)+(L.creep&&R.creep_cards[L.creep]?R.creep_cards[L.creep].gas_cost||0:0);}
+function openCardOpt(){coUI.msg='';if(coUI.props&&coUI.props.race!==state.race)coUI.props=null;document.getElementById('tov-title').textContent='Optimiser les cartes';
+  document.getElementById('tov-body').innerHTML=coHTML();tov.hidden=false;}
+function coRefresh(){document.getElementById('tov-body').innerHTML=coHTML();}
+document.addEventListener('change',ev=>{const t=ev.target;if(!t.dataset||!t.dataset.co)return;const k=t.dataset.co;
+  if(k==='prio')coUI.prio=t.value;else if(k==='allfac')coUI.allFac=t.checked;else if(k==='no2')coUI.no2=t.checked;else if(k==='lock')coUI.lockT[t.dataset.i]=t.checked;else if(k==='lockc')coUI.lockC=t.checked;
+  coUI.props=null;coUI.msg='';coRefresh();},true);
+document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('button[data-co]');if(!b)return;ev.stopImmediatePropagation();ev.preventDefault();const k=b.dataset.co,L=curList(),race=state.race;
+  if(k==='run'){b.disabled=true;b.textContent='Calcul…';setTimeout(()=>{try{coRun();}catch(e){console.error(e);coUI.msg='';}coRefresh();},20);return;}
+  if(k==='apply'){const p=coUI.props&&coUI.props.props[+b.dataset.i];if(!p)return;coUI.undo={race,tactical:L.tactical.slice(),creep:L.creep||null,fk:state.faction[race]};
+    L.tactical=p.tactical.slice();L.creep=p.creep;state.faction[race]=p.fk;touch();coUI.props=null;coUI.lockT={};coUI.msg='Cartes appliquées à ta liste.';save();render();coRefresh();bToast('Cartes appliquées');return;}
+  if(k==='undo'){const u=coUI.undo;if(!u||u.race!==race)return;L.tactical=u.tactical.slice();L.creep=u.creep;state.faction[race]=u.fk;coUI.undo=null;coUI.props=null;coUI.msg='Cartes d’avant rétablies.';save();render();coRefresh();bToast('Changement annulé');return;}
+},true);
+document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-act="cardopt"]');if(!b)return;ev.stopImmediatePropagation();ev.preventDefault();
+  const d=b.closest('details');if(d)d.open=false;openCardOpt();},true);
 
 /* ---------- QR code de la liste pour l'adversaire (fenêtre Jouer / partager) ---------- */
 /* ---------- QR code (mode octets, correction L ou M), sans dépendance : QR.svg(texte) ---------- */
