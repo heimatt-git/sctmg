@@ -681,6 +681,9 @@ details.tafter[open]>summary::after,details.tstfold[open]>summary::after{content
 .hudline .phpill{font-family:var(--f-display)}
 :root[data-skin="terran"] .hud[data-ph]{border-bottom-width:3px}
 :root[data-skin="terran"] .hud[data-ph="0"]{border-bottom-color:#5b6673}:root[data-skin="terran"] .hud[data-ph="1"]{border-bottom-color:#2e7d4f}:root[data-skin="terran"] .hud[data-ph="2"]{border-bottom-color:#b3261e}:root[data-skin="terran"] .hud[data-ph="3"]{border-bottom-color:#6a2c86}:root[data-skin="terran"] .hud[data-ph="4"]{border-bottom-color:#2c5f9e}
+/* fenêtre ouverte (panneau du bas, fenêtre centrée, recherche) : la page derrière ne défile plus */
+html:has(body > .backdrop),html:has(body > .pop.center),html:has(.kwsov){overflow:hidden}
+.pop,.pop .popbody,.kwsov,.kwsov *{overscroll-behavior:contain}
 </style><style>.homelnk{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:6px;border:1px solid var(--line,#d0d8e1);color:inherit;text-decoration:none;font-size:16px;line-height:1;flex:none;align-self:center}.homelnk:hover{border-color:currentColor}</style></head><body>
 
 <div class="hud">
