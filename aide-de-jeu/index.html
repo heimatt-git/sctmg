@@ -485,7 +485,7 @@ details.reac>summary{cursor:pointer;font-weight:600}
 :root[data-big] .hudline{font-size:16px}
 /* appui long : pas de sélection de texte sur les boutons d'unité */
 .unitpick button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-#blkAct,#blkPick,.turnbar{scroll-margin-top:72px}
+#blkAct,#blkPick,.turnbar{scroll-margin-top:8px}
 
 /* ---------- téléphone : « Phase suivante » = petit bouton rond, flèche seule ---------- */
 @media (max-width:700px){
@@ -561,7 +561,7 @@ details.losses{margin-top:10px}
 .rq-c .lt{width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--surface);display:grid;place-items:center;font-family:var(--f-display);font-weight:700;font-size:13px}
 .rq-c:hover b{text-decoration:underline}
 .pcase.flash{outline:3px solid var(--q);outline-offset:2px;transition:outline-color 1s}
-.pcase{scroll-margin-top:80px}
+.pcase{scroll-margin-top:8px}
 .kwsov{position:fixed;inset:0;z-index:60;background:rgba(10,14,20,.55);display:flex;align-items:center;justify-content:center;padding:16px}
 .kwsdlg{background:var(--surface);color:var(--ink);border:1px solid var(--ink);border-radius:var(--r);width:min(760px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:14px 16px}
 .kwsprev{max-height:58vh;overflow:auto;background:#dfe4e9;border:1px solid var(--line);padding:10px;margin-top:8px}
@@ -4923,7 +4923,7 @@ document.addEventListener('click', e => {
     if (mission().scoring_model === 'activated_round') liveMarkers().filter(x => x.active && x.actRound && x.owner && (mission().level === 'STANDARD' || S.round >= 2)).forEach(x => { x.removed = true; });
     logA(`Score : toi +${sc.add.me}, adversaire +${sc.add.opp}`, 'score'); save(); render(); toast('PV ajoutés.'); return; }
   if (t.id === 'cleanBtn'){ cleanup(); save(); render(); toast('Nettoyage fait : cartes prêtes, activations remises à zéro.'); return; }
-  if (t.id === 'newGame' || t.id === 'ngYes'){ const ou = S.opp.list; const setup = S.setup; fresh(S.list, ou, setup); if (!ou) S.opp.units = []; U.tab = 'phase'; save(); render(); toast('Nouvelle partie : ' + mission().name + ' sur ' + deploy().name + '.'); return; }
+  if (t.id === 'newGame' || t.id === 'ngYes'){ const ou = S.opp.list; const setup = S.setup; fresh(S.list, ou, setup); if (!ou) S.opp.units = []; U.tab = 'phase'; save(); render(); window.scrollTo({top:0}); toast('Nouvelle partie : ' + mission().name + ' sur ' + deploy().name + '.'); return; }
   if (t.id === 'newGameSetup'){ const c = $('#ngConfirm'); c.hidden = false; requestAnimationFrame(() => c.scrollIntoView({behavior:'smooth', block:'center'})); return; }
   if (t.id === 'ngNo'){ $('#ngConfirm').hidden = true; return; }
   if (t.id === 'goPasteMe'){ loadMine(pastedList($('#pasteMe').value)); return; }
@@ -5297,6 +5297,12 @@ document.addEventListener('click', e => {
 /* fermer la fenêtre arrête la caméra */
 setInterval(() => { if (qrStream && !document.getElementById('qrVid')) qrStop(); }, 1000);
 try { render(); } catch(e){}
+/* ---------- défilement automatique : ce qu'on fait apparaître n'est jamais caché sous le bandeau collant ---------- */
+(function(){
+  const hud = document.querySelector('.hud'); if (!hud) return;
+  const set = () => { document.documentElement.style.scrollPaddingTop = (hud.offsetHeight + 8) + 'px'; };
+  set(); if ('ResizeObserver' in window) new ResizeObserver(set).observe(hud); else addEventListener('resize', set);
+})();
 </script>
 <script>
 /* ---------- fiche d'activation (aide de jeu) ---------- */
