@@ -431,7 +431,7 @@ ul.spent li{display:flex;justify-content:space-between;gap:8px;align-items:cente
 :root[data-mode="simple"] .steps button.on .t{display:block!important}
 :root[data-mode="simple"] .steps button.on .ts{display:none!important}
 :root[data-mode="simple"] .steps button.on .n::before{content:"Phase "}
-:root[data-mode="simple"] .phase-compact .sub,:root[data-mode="simple"] .phase-compact p.small.muted,:root[data-mode="simple"] .phase-compact .note:not(.warn){display:none}
+:root[data-mode="simple"] .phase-compact .sub:not(.sx-keep),:root[data-mode="simple"] .phase-compact p.small.muted:not(.sx-keep),:root[data-mode="simple"] .phase-compact .note:not(.warn):not(.sx-keep){display:none}
 .unitpick.big button{padding:10px 12px;min-height:54px;flex:1 1 170px}
 .unitpick.big button b{font-size:15px}
 .sactions{display:grid;gap:8px;margin-top:12px}
@@ -681,6 +681,25 @@ details.tafter[open]>summary::after,details.tstfold[open]>summary::after{content
 .hudline .phpill{font-family:var(--f-display)}
 :root[data-skin="terran"] .hud[data-ph]{border-bottom-width:3px}
 :root[data-skin="terran"] .hud[data-ph="0"]{border-bottom-color:#5b6673}:root[data-skin="terran"] .hud[data-ph="1"]{border-bottom-color:#2e7d4f}:root[data-skin="terran"] .hud[data-ph="2"]{border-bottom-color:#b3261e}:root[data-skin="terran"] .hud[data-ph="3"]{border-bottom-color:#6a2c86}:root[data-skin="terran"] .hud[data-ph="4"]{border-bottom-color:#2c5f9e}
+/* choix du premier joueur */
+.fpmpill{cursor:pointer;font:inherit;line-height:inherit}
+.fpmchoice .fpmseg{display:flex;width:100%}
+.fpmchoice .fpmseg button{flex:1;min-height:48px;font-size:16px}
+/* messages devant les fenêtres ; raison d'une capacité impossible maintenant */
+.toast{z-index:80}
+.tab-why{font-size:13px;color:var(--warn,#b26b00);margin:2px 0 4px;font-weight:600}
+/* le message s'affiche tout en haut, par-dessus le bandeau (plus devant les boutons) */
+.toast{top:calc(6px + env(safe-area-inset-top,0px))!important;bottom:auto!important;left:8px!important;right:8px!important;width:auto!important;max-width:none!important;transform:none!important;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+@media (min-width:701px){.toast{left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:max-content!important;max-width:min(92vw,560px)!important}}
+/* en-tête de phase compact (titre, Plan, 1er, puis Mon tour / Tour adverse) */
+.phasehd.phc{padding:8px 12px}
+.phasehd.phc .phc-row{justify-content:space-between;align-items:center;flex-wrap:nowrap;gap:8px}
+.phasehd.phc h2{font-size:15px;margin:0;letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.phasehd.phc .phc-row>.row{flex-wrap:nowrap;flex-shrink:0}
+.phasehd.phc .btn.small,.phasehd.phc .fpmpill{padding:2px 8px;font-size:12px;min-height:28px}
+.phasehd.phc .turnbar{margin:8px 0 0}
+.phasehd.phc .turnbar .seg button{min-height:34px;font-size:13px;padding:4px 8px}
+@media (max-width:370px){.phasehd.phc .phc-row{flex-wrap:wrap}.phasehd.phc h2{white-space:normal}}
 /* fenêtre ouverte (panneau du bas, fenêtre centrée, recherche) : la page derrière ne défile plus */
 html:has(body > .backdrop),html:has(body > .pop.center),html:has(.kwsov){overflow:hidden}
 .pop,.pop .popbody,.kwsov,.kwsov *{overscroll-behavior:contain}
@@ -1159,7 +1178,8 @@ function recordUse(holder, a, cards, amount, red){
   S.used[k] = {n:(prev && prev.n || 0) + 1, amt:amount, r:S.round, paid:amount > 0};
   const who = findU(holder) ? unitName(findU(holder)) : '';
   S.spent = S.spent || [];
-  S.spent.push({id:Date.now().toString(36) + Math.random().toString(36).slice(2, 5), r:S.round, p:S.phase, holder, key:a.key, name:nm(a.key, a), who, cards, amount, red});
+  const uid = findU(holder) ? holder : (S.actOpen && S.actOpen.uid) || (typeof T !== 'undefined' && T.open) || U.sel || null;  /* unité qui a profité de la carte */
+  S.spent.push({id:Date.now().toString(36) + Math.random().toString(36).slice(2, 5), r:S.round, p:S.phase, holder, key:a.key, name:nm(a.key, a), who, cards, amount, red, uid});
   const stT = statusTarget(holder, a), stS = stT ? snapSt(stT, stKeysOf(a)) : null; const bur = statusFromAbility(holder, a); if (stT) S.spent[S.spent.length - 1].bur = {uid:stT.id, prev:stS};
   const xMsg = extrasFromAbility(holder, a, S.spent[S.spent.length - 1]);
   logA((who ? who + ' : ' : '') + nm(a.key, a) + (amount ? ` (−${amount} ${RES()} : ${cards.map(id => nm(S.cards.find(c => c.id === id).key, cardDef(S.cards.find(c => c.id === id)))).join(', ')})` : ''), 'ab');
@@ -1284,12 +1304,12 @@ function missionStartHTML(){
   let h = '';
   if (c){
     const done = S.markers.some(x => x.actRound === S.round);
-    if (c.auto) h += `<div class="note"><span class="lbl">Supply Drop</span>Début du round 5 : le marqueur 5 s’active automatiquement. ${done ? '<span class="pill ok">fait</span>' : '<button class="btn pri" data-sdauto="5">Activer le marqueur 5</button>'}</div>`;
+    if (c.auto) h += `<div class="note sx-keep"><span class="lbl">Supply Drop</span>Début du round 5 : le marqueur 5 s’active automatiquement. ${done ? '<span class="pill ok">fait</span>' : '<button class="btn pri" data-sdauto="5">Activer le marqueur 5</button>'}</div>`;
     else { const cand = S.markers.filter(x => c.pool.includes(x.id) && !x.active && !x.removed);
-      h += `<div class="note"><span class="lbl">Supply Drop</span>Tire au hasard un marqueur désactivé parmi ${c.pool.join(', ')} et retourne-le côté activé. Il rapportera ${S.round} PV à celui qui le contrôle au score.
+      h += `<div class="note sx-keep"><span class="lbl">Supply Drop</span>Tire au hasard un marqueur désactivé parmi ${c.pool.join(', ')} et retourne-le côté activé. Il rapportera ${S.round} PV à celui qui le contrôle au score.
         ${done ? `<span class="pill ok">Marqueur ${S.markers.find(x => x.actRound === S.round).id} activé</span>` : cand.length ? `<div class="row" style="margin-top:6px"><button class="btn pri" id="sdRoll">Tirer au hasard</button><span class="small muted">ou choisis le résultat de ton dé :</span>${cand.map(x => `<button class="btn" data-sdpick="${x.id}">${x.id}</button>`).join('')}</div>` : '<span class="pill">plus aucun marqueur à activer</span>'}</div>`; }
   }
-  if (m.scoring_model === 'sabotage') h += `<div class="note"><span class="lbl">Fire in the Sky</span>Niveaux de Sabotage actuels : ${liveMarkers().map(x => `marqueur ${x.id} = <b class="mono">${x.sab}</b>`).join(' · ')}</div>`;
+  if (m.scoring_model === 'sabotage') h += `<div class="note sx-keep"><span class="lbl">Fire in the Sky</span>Niveaux de Sabotage actuels : ${liveMarkers().map(x => `marqueur ${x.id} = <b class="mono">${x.sab}</b>`).join(' · ')}</div>`;
   return h;
 }
 
@@ -1548,14 +1568,14 @@ function applyAct(u, kind, extra, opt){
     S.actOpen = {uid:u.id, ph:S.phase, kind, x:extra == null ? null : extra, txt, snap, used0:JSON.stringify(S.used), wp};
     save(); U.sel = u.id; saveU(); render();
     requestAnimationFrame(() => { const el = document.getElementById('actOpen'); if (el && !el.closest('.pop')) el.scrollIntoView({behavior:'smooth', block:'start'}); });
-    toast(wp ? n + ' : ' + txt + '. Joue l’action, puis « Fin de l’action ».' : n + ' : ' + txt + ' enregistré. Capacités possibles après l’action, puis « Fin de l’activation ».');
+    toast(lostTxt() + (wp ? n + ' : ' + txt + '. Joue l’action, puis « Fin de l’action ».' : n + ' : ' + txt + ' enregistré. Capacités possibles après l’action, puis « Fin de l’activation ».'));
     return;
   }
   S.actOpen = null; save();
   endAct(u, kind, extra, txt);
 }
 /* liste des unités à activer : onglet Sur la table ou onglet Phase */
-function pickSel(){ return U.tab === 'table' ? '#tMine' : '#blkPick'; }
+function pickSel(){ return '#tMine'; }
 /* fin de l'activation : la main passe à l'adversaire */
 function endAct(u, kind, extra, txt){
   const n = unitName(u);
@@ -1566,11 +1586,11 @@ function endAct(u, kind, extra, txt){
   if (SIMPLE()){ /* pas de présélection : seule une unité liée (childOf) enchaîne directement */
     const nx = ch || null, left = simpleList().some(x => !x.act[S.phase] && x.id !== u.id); U.sel = nx ? nx.id : null; saveU(); render();
     requestAnimationFrame(() => { const el = document.querySelector(oppTurnNow() ? '.turnbar' : nx ? '#blkAct' : pickSel()); if (el) el.scrollIntoView({behavior:'smooth', block:'start'}); });
-    toastUndo(n + ' : ' + txt + ' enregistré.' + (!S.passed.opp ? ' Tour adverse.' : '') + (nx ? ' Suivante : ' + unitName(nx) + '.' : left ? '' : ' Toutes tes unités ont joué.'));
+    toastUndo(lostTxt() + n + ' : ' + txt + ' enregistré.' + (!S.passed.opp ? ' Tour adverse.' : '') + (nx ? ' Suivante : ' + unitName(nx) + '.' : left ? '' : ' Toutes tes unités ont joué.'));
     return; }
   render();
-  if (kind === 'charge' && extra === 'ok'){ const ab = abilitiesOf(u).filter(a => /successful Charge/i.test(a.text || '')); toast(ab.length ? 'Charge réussie : pense à ' + ab.map(a => nm(a.key, a)).join(', ') + ' !' : 'Charge réussie : ' + n + ' est engagée.'); }
-  else toast(n + ' : activation terminée.' + (!S.passed.opp ? ' Tour adverse.' : '') + (ch ? ' Active maintenant ' + unitName(ch) + ' (invoquée).' : ''));
+  if (kind === 'charge' && extra === 'ok'){ const ab = abilitiesOf(u).filter(a => /successful Charge/i.test(a.text || '')); toast(lostTxt() + (ab.length ? 'Charge réussie : pense à ' + ab.map(a => nm(a.key, a)).join(', ') + ' !' : 'Charge réussie : ' + n + ' est engagée.')); }
+  else toast(lostTxt() + n + ' : activation terminée.' + (!S.passed.opp ? ' Tour adverse.' : '') + (ch ? ' Active maintenant ' + unitName(ch) + ' (invoquée).' : ''));
 }
 
 /* ---- comparateur de cibles ---- */
@@ -1693,8 +1713,10 @@ function renderPhase(){
   const sw = specialWin();
   let h = sw ? `<div class="note warn"><span class="lbl">Victoire anticipée</span>${sw === 'me' ? 'Tu mènes' : 'L’adversaire mène'} de ${Math.abs(S.vp.me - S.vp.opp)} PV : la condition spéciale de la mission (+${mission().special_win_lead}) est atteinte. La partie se termine au contrôle de fin de partie.</div>` : '';
   if (SIMPLE()){
-    h += `<div class="panel phasehd"><div class="row" style="justify-content:space-between"><h2>Phase ${p.n} — ${p.t}</h2><span class="row" style="gap:6px">${planBtn('small')}<span class="pill ${S.fpm === 'me' ? 'ok' : 'warn'}">1er : ${S.fpm === 'me' ? 'toi' : 'adversaire'}</span></span></div><p class="sub" style="margin:4px 0 0">${info.goal}</p></div>`;
+    h += `<div class="panel phasehd phc"><div class="row phc-row"><h2 title="Phase ${p.n} — ${p.t}">Ph. ${p.n} · ${p.t}</h2><span class="row" style="gap:6px">${planBtn('small')}<button class="pill fpmpill ${S.fpm === 'me' ? 'ok' : 'warn'}" data-fpm="${S.fpm === 'me' ? 'opp' : 'me'}" title="Toucher pour changer le premier joueur">1er : ${S.fpm === 'me' ? 'toi' : 'adv.'} ⇄</button></span></div>${actPhase() ? turnBar() : ''}</div>`;  /* en-tête compact, Mon tour / Tour adverse dans le même cadre */
     h += tokensPanel();
+    if (p.id === 'start' && S.round === 1) h += `<div class="panel active fpmchoice"><h2>Premier joueur du round 1</h2><p class="small">Le vainqueur du roll-off donne le marqueur Premier joueur à l’un des deux joueurs pour le round 1.</p>
+      <div class="seg big fpmseg"><button data-fpm="me" class="${S.fpm === 'me' ? 'on' : ''}">Moi</button><button data-fpm="opp" class="${S.fpm === 'opp' ? 'on' : ''}">Adversaire</button></div></div>`;
     if (p.id === 'start') h += `<div class="phase-compact">${renderStart()}</div>`;
     else if (p.id === 'score') h += `<div class="phase-compact">${renderScore()}</div>`;
     else h += renderActivationSimple();
@@ -1718,7 +1740,7 @@ function renderStart(){
   return `${missionStartHTML() ? `<div class="panel"><h2>Mission : <span class="nolink">${esc(mission().name)}</span></h2>${missionStartHTML()}</div>` : ''}
   <div class="cols"><div class="panel"><h2>Tes effets de début de round</h2><p class="sub">Capacités de ta liste (unités sur la table et cartes) qui mentionnent « Start of the Round ».</p>
     <div class="ablist">${fx.join('') || '<p class="muted">Aucune capacité de début de round dans ta liste.</p>'}</div></div>
-    <div class="panel"><h2>Supply ce round</h2><p class="sub">${p === Infinity ? 'Dernier round : le Supply Pool est illimité, tout peut entrer.' : `Supply Pool : <b class="mono">${p}</b> · toi sur la table : <b class="mono">${onTable(S.units)}</b> (disponible <b class="mono">${avail(S.units)}</b>) · adversaire : <b class="mono">${onTable(S.opp.units)}</b> (disponible <b class="mono">${avail(S.opp.units)}</b>)`}</p>
+    <div class="panel"><h2>Supply ce round</h2><p class="sub sx-keep">${p === Infinity ? 'Dernier round : le Supply Pool est illimité, tout peut entrer.' : `Supply Pool : <b class="mono">${p}</b> · toi sur la table : <b class="mono">${onTable(S.units)}</b> (disponible <b class="mono">${avail(S.units)}</b>) · adversaire : <b class="mono">${onTable(S.opp.units)}</b> (disponible <b class="mono">${avail(S.opp.units)}</b>)`}</p>
     ${S.round === 1 ? '<div class="note"><span class="lbl">Round 1</span>Toutes les unités commencent en réserve. Le gagnant du roll-off a attribué le marqueur Premier joueur.</div>' : ''}</div></div>`;
 }
 function renderActivation(){
@@ -2376,33 +2398,23 @@ function simpleList(){
   const l = S.units.filter(elig);
   return l.filter(u => !u.act[S.phase]).concat(l.filter(u => u.act[S.phase]));   // à activer d'abord, déjà jouées en bas
 }
+/* « Après l'action » : dans la fenêtre de l'unité ; dans la page seulement quand cette fenêtre est fermée (on la réaffiche à la fermeture) */
+const _closePopMq = closePop;
+closePop = function(keep){ const had = !keep && pop && S.actOpen && U.tab === 'phase'; _closePopMq(keep); if (had) render(); };
 function renderActivationSimple(){
+  /* Phase reprend les cartes d'unités de « Sur la table » ; toucher une unité ouvre la fiche d'activation (fenêtre du bas) */
   const ph = PH[S.phase].id;
-  if (oppTurnNow()) return turnBar() + renderOppTurn();
-  const list = simpleList();
-  if (U.sel && !list.find(u => u.id === U.sel)) U.sel = null;
-  const left = list.filter(u => !u.act[S.phase]).length;
-  const u = U.sel ? S.units.find(x => x.id === U.sel) : null;
-  const allDone = !left && !S.passed.me;
-  let h = turnBar() + `<div class="cols"><div class="stack">
-    ${allDone ? `<div class="panel passbig"><p class="sub" style="margin:0 0 8px">${list.length ? 'Toutes tes unités ont joué cette phase.' : 'Aucune de tes unités ne peut agir dans cette phase.'}</p><button class="btn pri big" data-pass="me">Je passe</button></div>` : ''}
-    ${S.passed.me && S.passed.opp ? '<div class="note"><span class="lbl">Phase terminée</span>Les deux joueurs ont passé : fais les rappels de fin de phase, puis touche la flèche pour continuer.</div>' : ''}
-    <div class="panel ${u ? '' : 'active'}" id="blkPick"><h2>1 · Choisir l’unité</h2><p class="sub sx-keep"><b>${left}</b> unité(s) à activer${ph === 'COMBAT' ? ' (toutes doivent combattre)' : ''}.</p>
-    <div class="unitpick big">${list.map(x => `<button data-sel="${x.id}" class="${U.sel === x.id ? 'on' : ''} ${x.act[S.phase] ? 'done' : ''}"><b>${esc(unitName(x))}</b>
-      <span class="s">${x.loc === 'res' ? 'Réserve' : 'Table'}${x.engaged ? ' · engagée' : ''}${burTxt(x)}${x.penalty ? ' · pénalité' : ''} · ${x.alive} fig.${x.act[S.phase] ? ' · faite' : ''}</span></button>`).join('') || '<p class="muted">Aucune unité éligible dans cette phase.</p>'}</div>
-    <div class="row passrow"><span class="lbl">Passer</span>
+  const passRow = `<div class="row passrow"><span class="lbl">Passer</span>
       <button class="btn" data-pass="me" ${S.passed.me ? 'disabled' : ''}>Je passe</button>
       <button class="btn" data-pass="opp" ${S.passed.opp ? 'disabled' : ''}>L’adversaire passe</button>
-      ${S.firstPass[S.phase] ? `<span class="pill ok">Premier à passer : ${S.firstPass[S.phase] === 'me' ? 'toi' : 'adversaire'}</span>` : ''}</div></div>`;
-  if (u){
-    const d = udef(u);
-    h += `<div class="panel active" id="blkAct"><h2>2 · Action : ${esc(unitName(u))}</h2>
-      <div class="row">${ficheBtn(u, '')}${u.loc === 'table' && !isFlying(d) ? `<label class="chk"><input type="checkbox" data-eng="${u.id}" ${u.engaged ? 'checked' : ''}> Engagée</label>` : ''}
-        <span class="pill race">supply ${curSup(u)}</span>${u.penalty ? '<span class="pill bad">pénalité</span>' : ''}</div>${stDetails(u)}${burNote(u)}
-      <div class="sactions">${u.act[S.phase] ? `<div class="sact info"><span>Déjà activée cette phase.</span><button class="btn ghost small" data-unact="1">Annuler son activation</button></div>` : simpleActionsHTML(u)}</div>${lossPanel([['Unités adverses', byEng(S.opp.units.filter(x => x.loc === 'table'))], ['Ton unité', u.loc === 'table' ? [u] : []]], 'lossAct')}</div>`;
-  } else {
-    h += `<div class="panel"><h2>2 · Action</h2><p class="muted">Choisis une unité ci-dessus.</p></div>`;
-  }
+      ${S.firstPass[S.phase] ? `<span class="pill ok">Premier à passer : ${S.firstPass[S.phase] === 'me' ? 'toi' : 'adversaire'}</span>` : ''}</div>`;
+  if (oppTurnNow()) return renderOppTurn() + tCardsHTML() + tMineHTML() + tOppHTML();
+  const u = null;
+  let h = `<div class="cols"><div class="stack">
+    ${S.passed.me && S.passed.opp ? '<div class="note"><span class="lbl">Phase terminée</span>Les deux joueurs ont passé : fais les rappels de fin de phase, puis touche la flèche pour continuer.</div>' : ''}
+    ${S.actOpen && !(pop && POP.stack.some(x => x.tsheet === S.actOpen.uid)) ? actOpenHTML() : ''}${stukovTableHTML()}
+    ${tMineHTML().replace(/<\/div>$/, passRow + '</div>')}
+    ${tCardsHTML()}${tOppHTML()}`;  /* option A : Mes unités d'abord, CP et cartes juste en dessous */
   /* bloc 3 : capacités payables maintenant d'abord, le reste replié */
   const items = [];
   if (u) phaseAbilities(u).filter(a => a.type !== 'PASSIVE').forEach(a => items.push([u.id, a, false]));
@@ -2414,8 +2426,8 @@ function renderActivationSimple(){
     return costVal(a) > ready ? 'poor' : 'ok'; };
   const ok = items.filter(x => state(x) === 'ok'), poor = items.filter(x => state(x) === 'poor'), used = items.filter(x => state(x) === 'used');
   const rows = arr => arr.map(([hid, a]) => regAb(hid, a)).join('');
-  h += `</div><div class="panel cap3"><details ${U.cap3 === false ? '' : (ok.length ? 'open' : '')} id="cap3Box"><summary><h2>3 · Capacités${u ? ' de ' + esc(unitName(u)) : ''} <span class="pill ${ok.length ? 'ok' : ''}">${ok.length} utilisable${ok.length > 1 ? 's' : ''}</span></h2></summary>
-    <p class="small muted" style="margin:8px 0">${ready} ${esc(RES())} prêts.${u ? '' : ' Choisis une unité pour voir aussi ses capacités.'}</p>
+  h += `</div><div class="panel cap3"><details ${U.cap3 === false ? '' : (ok.length ? 'open' : '')} id="cap3Box"><summary><h2>Capacités des cartes <span class="pill ${ok.length ? 'ok' : ''}">${ok.length} utilisable${ok.length > 1 ? 's' : ''}</span></h2></summary>
+    <p class="small muted" style="margin:8px 0">${ready} ${esc(RES())} prêts.${u ? '' : ' Les capacités d’une unité sont dans sa fiche : touche-la.'}</p>
     <div class="ablist">${rows(ok) || '<p class="muted">Aucune capacité utilisable maintenant.</p>'}</div>
     ${poor.length ? `<details class="capsub"><summary>Pas assez de ${esc(RES())} (${poor.length})</summary><div class="ablist">${rows(poor)}</div></details>` : ''}
     ${used.length ? `<details class="capsub"><summary>Déjà utilisées ce round (${used.length})</summary><div class="ablist">${rows(used)}</div></details>` : ''}
@@ -2433,7 +2445,7 @@ function renderActivationSimple(){
 function toastUndo(m){
   let t = $('.toast'); if (!t){ t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role','status'); document.body.appendChild(t); }
   t.innerHTML = `<span>${esc(m)}</span><button class="tundo" id="toastUndo" type="button">Annuler</button>`; t.hidden = false;
-  clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 5500);
+  clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 3000);
 }
 let wakeLock = null;
 async function wakeSync(){
@@ -2649,10 +2661,13 @@ function setHidden(u, v, until, why){
   if (had && !isHidden(u)) hiddenLost(u);
 }
 function setSiege(u, v, why){ if (!!u.siege === !!v) return; u.siege = !!v; logA(unitName(u) + (v ? ' passe en SIEGE MODE' : ' quitte le SIEGE MODE') + (why ? ' (' + why + ')' : ''), 'act'); }
+/* statuts retirés automatiquement par l'action : affichés dans le message qui suit */
+const ST_LOST = [];
+const lostTxt = () => { const t = ST_LOST.join(' '); ST_LOST.length = 0; return t ? t + ' ' : ''; };
 /* après une action validée */
 function statusAfterAct(u, kind, wasBur){
   if (['deploy','move','run','dis0','dis1'].includes(kind) || (kind === 'charge' && u.engaged) || (kind === 'cc' && wasBur)) u.stat = false;
-  if (u.hidden && u.hidUntil === 'act') setHidden(u, false, null, 'nouvelle action');
+  if (u.hidden && u.hidUntil === 'act'){ setHidden(u, false, null, 'nouvelle action'); ST_LOST.push(unitName(u) + ' perd HIDDEN (nouvelle action).'); }
   if (autoHide(u) && u.loc === 'table' && !u.hidden) setHidden(u, true, null, nm(hasAb(u, 'ONE_WITH_THE_SHADOWS') ? 'ONE_WITH_THE_SHADOWS' : 'TACTICAL_STEALTH_SUIT'));
 }
 /* début de round : STATIONARY pour tous, fin des HIDDEN « jusqu'à la fin du round » */
@@ -4385,15 +4400,21 @@ function tAbState(holder, a, card){
   const us = S.used[holder + ':' + a.key], rep = /REPEATABLE/.test(a.text || '');
   if (us && !rep) return 'used';
   if (card){ const c = S.cards.find(x => x.id === holder); if (c && !c.ready) return 'used'; }
+  if (tAbBlock(holder, a)) return 'blk';
   return costVal(a) > readyRes() ? 'poor' : 'ok';
+}
+/* capacité impossible maintenant (unité en réserve, pas d'unité active…) : la raison, sans le nom de la capacité */
+function tAbBlock(holder, a){
+  let m = null; try { m = burrowBlock(holder, a) || extrasBlock(holder, a); } catch(e){ m = null; }
+  if (!m) return null; m = String(m).replace(/^[^:]{1,60} : /, ''); return m.charAt(0).toUpperCase() + m.slice(1);
 }
 function tAbRow(holder, a, card, passive){
   ABREG[holder + '|' + a.key] = [holder, a];
   const st = passive ? 'pas' : tAbState(holder, a, card);
   const btn = passive ? '' : st === 'ok' ? `<button class="btn ${costVal(a) || card ? 'costbtn' : ''} tuse" data-tuse="${esc(holder)}|${esc(a.key)}">${costVal(a) ? '⚡ Payer' : 'Utiliser'}</button>`
-    : st === 'used' ? '<span class="pill ok">✓ utilisée</span>' : `<span class="pill warn">pas assez de ${esc(RES())}</span>`;
+    : st === 'used' ? '<span class="pill ok">✓ utilisée</span>' : st === 'blk' ? '<span class="pill">pas maintenant</span>' : `<span class="pill warn">pas assez de ${esc(RES())}</span>`;
   return `<div class="tab-ab ${st}"><div class="tab-h"><b>${esc(nm(a.key, a))}</b> <span class="tab-c">${passive ? (a.type === 'REACTION' ? '(réaction)' : '(passive)') : tCostLbl(a, card)}</span>${btn}</div>
-    <div class="tab-tx" data-tclamp="1">${linkify(fr(a.text) || a.text || '')}</div></div>`;
+    ${st === 'blk' ? `<div class="tab-why">${esc(tAbBlock(holder, a))}</div>` : ''}<div class="tab-tx" data-tclamp="1">${linkify(fr(a.text) || a.text || '')}</div></div>`;
 }
 const tTags = u => [isInf(u) ? 'INFESTATION' : '', u.engaged ? 'ENGAGÉE' : '', isBur(u) ? 'BURROWED' : '', isSiege(u) ? 'SIEGE' : '', isHidden(u) && !isBur(u) ? 'HIDDEN' : '', isStat(u) ? 'STATIONARY' : '', u.penalty ? 'PÉNALITÉ' : '', isShielded(u) && shieldOf(u) ? 'SHIELDED' : ''].filter(Boolean);
 const tCap = u => { const d = udef(u); return d.stats.hp + (u.alive === u.start && shieldOf(u) && !u.shLost ? shieldOf(u) : 0); };
@@ -4460,6 +4481,15 @@ function tReactions(){
   return `<div class="panel tpanel"><h2>Tes réactions <span class="pill ${ok.length ? 'ok' : ''}">${ok.length} possible${ok.length > 1 ? 's' : ''}</span></h2>
     <p class="small muted">Une seule par activation adverse, au moment du déclencheur.</p>${ok.map(r => tAbRow(r[0], r[1], r[2])).join('') || '<p class="muted small">Aucune réaction possible maintenant.</p>'}</div>`;
 }
+/* CP / cartes : toucher = épuiser (partagé par Sur la table et Phase) */
+function tCardsHTML(){
+  const res = RES();
+  return `<div class="panel tpanel"><div class="tgh">${esc(res)} prêts : <b class="mono">${readyRes()}</b> / ${totalRes()} <span class="muted small">· toucher = épuiser</span></div>
+    <div class="tcards">${S.cards.map(c => { const d = cardDef(c); return `<div class="tcard ${c.ready ? '' : 'ex'}"><button class="tcb" data-tcard="${c.id}"><b>${esc(nm(c.key, d))}</b><span>${d.resource_generated ? '+' + d.resource_generated + ' ' + esc(res) + ' · ' : ''}${c.ready ? 'prête' : 'épuisée'}</span></button><button class="tci" data-tcinfo="${c.id}" aria-label="Effet de la carte">ⓘ</button></div>`; }).join('')}</div></div>`;
+}
+/* Mes unités et Adversaire en cartes (partagé par Sur la table et Phase) */
+function tMineHTML(){ return `<div class="panel tpanel" id="tMine"><h2>Mes unités</h2><p class="small muted">Touche une unité : ce qu’elle peut faire maintenant. Appui long : PV et statuts.</p>${tSide(S.units, true)}</div>`; }
+function tOppHTML(){ return `<div class="panel tpanel"><h2>Adversaire</h2>${S.opp.units.length ? tSide(S.opp.units, false) : '<p class="muted small">Aucune unité adverse : ajoute sa liste dans l’onglet Partie.</p>'}</div>`; }
 function renderTable(){
   if (S.over) return renderOver();
   const ph = PH[S.phase], res = RES(), act = actPhase();
@@ -4468,8 +4498,7 @@ function renderTable(){
     ${act ? `<div class="tturn ${opp ? 'opp' : 'me'}"><button data-turn="me" class="${!opp && !both ? 'on' : ''}" ${S.passed.me ? 'disabled' : ''}>${S.passed.me ? 'Moi : passé' : 'Mon tour'}</button><button data-turn="opp" class="${opp ? 'on' : ''}" ${S.passed.opp ? 'disabled' : ''}>${S.passed.opp ? 'Adv. : passé' : 'Tour adverse'}</button></div>` : ''}
     <div class="trow2">${act ? `<button class="btn" data-pass="me" ${S.passed.me ? 'disabled' : ''}>Je passe</button><button class="btn" data-pass="opp" ${S.passed.opp ? 'disabled' : ''}>Il passe</button>` : `<span class="tph"><b>R${S.round}</b> · <span class="phpill ph${S.phase}">${esc(ph.t)}</span></span>`}
       <button class="btn tsc" data-tscore="1" aria-label="Modifier le score"><span class="lbl">Score</span><b class="mono">${S.vp.me}–${S.vp.opp}</b></button></div></div>`;
-  h += `<div class="panel tpanel"><div class="tgh">${esc(res)} prêts : <b class="mono">${readyRes()}</b> / ${totalRes()} <span class="muted small">· toucher = épuiser</span></div>
-    <div class="tcards">${S.cards.map(c => { const d = cardDef(c); return `<div class="tcard ${c.ready ? '' : 'ex'}"><button class="tcb" data-tcard="${c.id}"><b>${esc(nm(c.key, d))}</b><span>${d.resource_generated ? '+' + d.resource_generated + ' ' + esc(res) + ' · ' : ''}${c.ready ? 'prête' : 'épuisée'}</span></button><button class="tci" data-tcinfo="${c.id}" aria-label="Effet de la carte">ⓘ</button></div>`; }).join('')}</div></div>`;
+  h += tCardsHTML();
   if (!act){
     h += S.phase === 0 ? `<div class="note"><span class="lbl">Début du round</span>Supply disponible : <b>${fmtSup(avail(S.units))}</b>. Premier joueur : <b>${S.fpm === 'me' ? 'toi' : 'adversaire'}</b>. Touche « Phase suivante » pour commencer.</div>`
       : `<div class="note"><span class="lbl">Score et nettoyage</span>Compte les marqueurs dans l’onglet Phase, puis passe au round suivant. <button class="btn small" data-tab="phase">Ouvrir le décompte</button></div>`;
@@ -4487,6 +4516,8 @@ function tScoreHTML(){
   return `<div class="tsheet"><h3>Score</h3>${row('me', 'Moi')}${row('opp', 'Adversaire')}</div>`;
 }
 
+/* capacité de carte déjà utilisée par cette unité ce round (une capacité Active nommée : une fois par round et par unité, FAQ) */
+const cardUsedBy = (uid, key) => (S.spent || []).some(e => e.r === S.round && e.uid === uid && upK(e.key) === upK(key));
 /* ---- après l'action (règle 2.7.1) : capacités actives utilisables juste après, puis fin de l'activation ---- */
 function postList(u){
   if (!u || u.loc !== 'table') return [];
@@ -4495,11 +4526,33 @@ function postList(u){
     if (tAbState(u.id, a) !== 'ok') return; ABREG[u.id + '|' + a.key] = [u.id, a];
     if ((typeof burrowBlock === 'function' && burrowBlock(u.id, a)) || (typeof extrasBlock === 'function' && extrasBlock(u.id, a))) return;
     out.push([u.id, a, null]); });
-  if (u.side !== 'o') S.cards.forEach(c => cardAbilities(c).filter(a => a.type === 'ACTIVE' && (a.phase === ph || a.phase === 'ANY') && /\bactive unit\b/i.test(a.text || '')).forEach(a => {
-    if (tAbState(c.id, a, c.id) !== 'ok') return; ABREG[c.id + '|' + a.key] = [c.id, a];
+  /* cartes qui visent l'unité active (« active Unit », « active Biological Unit »…) : une fois par nom (même capacité sur deux cartes),
+     pas les cartes de déploiement (l'unité est déjà entrée), pas une capacité nommée déjà utilisée par cette unité ce round (FAQ) */
+  const seen = {};
+  if (u.side !== 'o') S.cards.forEach(c => cardAbilities(c).filter(a => a.type === 'ACTIVE' && (a.phase === ph || a.phase === 'ANY') && tOnActive(a) && tCardFor(u, a) && !DEP_CARD[upK(a.key)]).forEach(a => {
+    if (seen[upK(a.key)] || cardUsedBy(u.id, a.key)) return;
+    if (tAbState(c.id, a, c.id) !== 'ok') return; ABREG[c.id + '|' + a.key] = [c.id, a]; seen[upK(a.key)] = 1;
     if (typeof extrasBlock === 'function' && extrasBlock(c.id, a)) return;
     out.push([c.id, a, c.id]); }));
   return out;
+}
+/* cartes qui viseraient l'unité active mais ne sont pas utilisables maintenant : nom + raison (repliées dans « Après l'action ») */
+function postBlocked(u){
+  if (!u || u.side === 'o' || u.loc !== 'table') return [];
+  const ph = tPh(), okN = new Set(postList(u).filter(r => r[2]).map(r => upK(r[1].key))), by = {};
+  S.cards.forEach(c => cardAbilities(c).filter(a => a.type === 'ACTIVE' && (a.phase === ph || a.phase === 'ANY') && tOnActive(a) && tCardFor(u, a) && !DEP_CARD[upK(a.key)]).forEach(a => {
+    const K = upK(a.key); if (okN.has(K)) return;
+    let why;
+    if (cardUsedBy(u.id, a.key)) why = 'Déjà utilisée par cette unité ce round.';
+    else { const st = tAbState(c.id, a, c.id);
+      why = st === 'used' ? (c.ready ? 'Déjà utilisée ce round.' : 'Carte ' + nm(c.key, cardDef(c)) + ' épuisée.') : st === 'poor' ? 'Pas assez de ' + RES() + '.' : st === 'blk' ? tAbBlock(c.id, a) : null; }
+    if (!why) return;
+    (by[K] = by[K] || {a, why:[]}).why.push(why); }));
+  return Object.values(by).map(x => [x.a, [...new Set(x.why)].join(' ')]);
+}
+function postBlockedHTML(u){
+  const B = postBlocked(u); if (!B.length) return '';
+  return `<details class="tcardab"><summary>Pas utilisables maintenant (${B.length})</summary>${B.map(([a, why]) => `<div class="tab-ab blk"><div class="tab-h"><b>${esc(nm(a.key, a))}</b></div><div class="tab-why">${esc(why)}</div></div>`).join('')}</details>`;
 }
 /* armes utilisables pour l'action en cours (tir ou corps à corps) */
 function tWpnLine(u, w, n){
@@ -4539,13 +4592,13 @@ function actOpenHTML(){
     return `<div class="panel tpanel actopen" id="actOpen"><h2>${ttl} : ${esc(unitName(u))}</h2>
       ${tWeaponsHTML(u, o.kind)}
       ${own.length || cards.length ? `<div class="tsec"><div class="tsh">Capacités juste après l’action</div>${own.map(r => tAbRow(r[0], r[1], r[2])).join('')}
-        ${cards.length ? `<details class="tcardab" ${own.length ? '' : 'open'}><summary>Cartes utilisables sur l’unité active (${cards.length})</summary>${cards.map(r => tAbRow(r[0], r[1], r[2])).join('')}</details>` : ''}</div>` : ''}
+        ${cards.map(r => tAbRow(r[0], r[1], r[2])).join('')}</div>` : ''}${postBlockedHTML(u)}
       <div class="tbtns" style="margin-top:10px"><button class="btn pri" data-tactend="1">Fin de l’action</button><button class="btn ghost" data-tactundo="1">Annuler</button></div></div>`;
   }
   return `<div class="panel tpanel actopen" id="actOpen"><h2>Après l’action : ${esc(unitName(u))}</h2>
     <p class="small"><b>${esc(o.txt || '')}</b> enregistré. Tu peux encore utiliser une capacité <b>juste après l’action</b> (règle 2.7.1), puis termine l’activation.</p>
-    ${own.map(r => tAbRow(r[0], r[1], r[2])).join('')}
-    ${cards.length ? `<details class="tcardab" ${own.length ? '' : 'open'}><summary>Cartes utilisables sur l’unité active (${cards.length})</summary>${cards.map(r => tAbRow(r[0], r[1], r[2])).join('')}</details>` : ''}
+    ${own.map(r => tAbRow(r[0], r[1], r[2])).join('')}${cards.map(r => tAbRow(r[0], r[1], r[2])).join('')}
+    ${postBlockedHTML(u)}
     <div class="tbtns" style="margin-top:10px"><button class="btn pri" data-tactend="1">Fin de l’activation</button><button class="btn ghost" data-tactundo="1">Annuler l’action</button></div></div>`;
 }
 function actFinish(auto){
@@ -4591,6 +4644,8 @@ function tActionsHTML(u){
     return `<button class="btn ${a.cls || ''}" data-tact="${a.act}"${a.x ? ` data-x="${esc(a.x)}"` : ''}>${esc(a.label)}</button>`;
   }).join('');
   const sb = sab ? `<button class="btn tsabbtn" data-tsab="1">Sabotage…</button>` : '';
+  /* aucune action possible (ex. pas assez de supply pour entrer) : la raison s'affiche en clair */
+  if (!btns.trim() && !sb) return notes.length ? `<div class="note warn sx-keep tnoact">${notes.map(n => `<p style="margin:2px 0">${linkify(n)}</p>`).join('')}</div>` : '<p class="small muted">Aucune action possible maintenant.</p>';
   return `<div class="tacts">${btns}${sb}</div>${notes.length ? `<details class="tnotes"><summary>Rappel des règles</summary><ul>${notes.map(n => `<li>${linkify(n)}</li>`).join('')}</ul></details>` : ''}`;
 }
 /* mission Fire in the Sky : choix du marqueur et du sens */
@@ -4613,18 +4668,18 @@ function tsheetHTML(u){
       const ab = abilitiesOf(u), pre = ab.filter(a => a.type === 'ACTIVE' && (a.phase === ph || a.phase === 'ANY'));
       /* une même capacité sur deux cartes (ex. Creep Spread) n'apparaît qu'une fois : la première carte prête */
       const cards = [], seen = {}; S.cards.forEach(c => cardAbilities(c).filter(a => a.type === 'ACTIVE' && (a.phase === ph || a.phase === 'ANY')).forEach(a => {
-        const k = a.key + '|' + (a.text || ''), st = tAbState(c.id, a, c.id); if (st === 'used') return;
+        const k = a.key + '|' + (a.text || ''), st = cardUsedBy(u.id, a.key) ? 'used' : tAbState(c.id, a, c.id); if (st === 'used') return;
         if (k in seen){ if (st === 'ok' && cards[seen[k]][2] !== 'ok') cards[seen[k]] = [c.id, a, st]; return; }
         seen[k] = cards.length; cards.push([c.id, a, st]); }));
       const pas = ab.filter(a => (a.type === 'PASSIVE' && a.phase === ph) || (a.type === 'REACTION' && (a.phase === ph || a.phase === 'ANY')));
       const okOwn = pre.filter(a => tAbState(u.id, a) === 'ok'), koOwn = pre.filter(a => tAbState(u.id, a) !== 'ok');
       const onU = cards.filter(([c, a]) => tOnActive(a)), gen = cards.filter(([c, a]) => !tOnActive(a));
       const okCard = onU.filter(([c, a, st]) => st === 'ok' && tCardFor(u, a));
-      const koCard = onU.filter(([c, a, st]) => st === 'poor' && tCardFor(u, a));
-      const other = gen.filter(([c, a, st]) => st === 'ok' && tCardFor(u, a));
+      const koCard = onU.filter(([c, a, st]) => (st === 'poor' || st === 'blk') && tCardFor(u, a));
+      const other = gen.filter(([c, a, st]) => (st === 'ok' || st === 'blk') && tCardFor(u, a));
       const n = okOwn.length + okCard.length, ko = koOwn.length + koCard.length;
       h += `<div class="tsec"><div class="tsh">① Avant d’agir <span class="pill ${n ? 'ok' : ''}">${n} utilisable${n > 1 ? 's' : ''}</span> <span class="small muted">${readyRes()} ${esc(RES())} prêts</span></div>
-        ${okOwn.map(a => tAbRow(u.id, a, null)).join('')}${okCard.map(([c, a]) => tAbRow(c, a, c)).join('')}
+        ${okOwn.map(a => tAbRow(u.id, a, null) + (/until it performs another action/i.test(a.text || '') ? `<p class="tab-why" style="margin:-4px 0 10px">Son effet s’arrête dès l’action de cette activation. Pour le garder, utilise-la dans « Après l’action ».</p>` : '')).join('')}${okCard.map(([c, a]) => tAbRow(c, a, c)).join('')}
         ${n ? '' : '<p class="small tnone">Rien à utiliser avant d’agir : passe directement à l’action.</p>'}
         ${ko ? `<details class="tcardab"><summary>Pas utilisables maintenant (${ko})</summary>${koOwn.map(a => tAbRow(u.id, a, null)).join('')}${koCard.map(([c, a]) => tAbRow(c, a, c)).join('')}</details>` : ''}
         ${other.length ? `<details class="tcardab"><summary>Autres cartes jouables pendant cette activation (${other.length})</summary>${other.map(([c, a]) => tAbRow(c, a, c)).join('')}</details>` : ''}</div>
@@ -4681,7 +4736,7 @@ function tableHook(){
     return;
   }
   if (pop && top && top.tscore){ top.html = tScoreHTML(); renderPop(); return; }
-  if (!pop && T.reopen){ const r = T.reopen; T.reopen = null; if (U.tab === 'table' && JSON.stringify(S.used) !== r.used) tOpen(r.id); }
+  if (!pop && T.reopen){ const r = T.reopen; T.reopen = null; if ((U.tab === 'table' || U.tab === 'phase') && JSON.stringify(S.used) !== r.used) tOpen(r.id); }
 }
 function tWound(u, n){
   if (n > 0){
@@ -4704,7 +4759,7 @@ document.addEventListener('click', e => {
   if (d.topen){ tOpen(d.topen); return; }
   if (d.tactend){ actFinish(false); return; }
   if (d.tactundo){ const o = S.actOpen; if (!o) return; const top = POP.stack[POP.stack.length - 1]; const keep = pop && top && top.tsheet ? top.tsheet : null;
-    S = JSON.parse(o.snap); S.actOpen = null; save(); render(); toast('Action annulée : l’unité peut rejouer.'); if (keep && U.tab === 'table') tOpen(keep); return; }
+    S = JSON.parse(o.snap); S.actOpen = null; save(); render(); toast('Action annulée : l’unité peut rejouer.'); if (keep && (U.tab === 'table' || U.tab === 'phase')) tOpen(keep); return; }
   if (d.tscore){ openSheet(tScoreHTML()); POP.stack[0].tscore = 1; return; }
   if (d.tvp){ const [w, n] = d.tvp.split('|'); S.vp[w] = Math.max(0, S.vp[w] + +n); save(); render(); return; }
   if (d.tcard){ const c = S.cards.find(x => x.id === d.tcard); if (c){ c.ready = !c.ready; save(); render(); toast(nm(c.key, cardDef(c)) + (c.ready ? ' : prête.' : ' : épuisée.')); } return; }
@@ -4739,8 +4794,8 @@ document.addEventListener('click', e => { if (tLpFired){ tLpFired = false; e.sto
 document.addEventListener('contextmenu', e => { if (e.target.closest('[data-topen]')) e.preventDefault(); });
 /* ================= interface commune ================= */
 let toastT;
-function toast(m){ let t = $('.toast'); if (!t){ t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role','status'); document.body.appendChild(t); } t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 3400); }
-const TABS = [['game','Partie','◎'],['table','Sur la table','⬢'],['phase','Phase','▶'],['army','Armées','▦'],['attack','Attaque','✶'],['rules','Règles','§'],['log','Bilan','≡']];
+function toast(m){ let t = $('.toast'); if (!t){ t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role','status'); document.body.appendChild(t); } t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2000); }
+const TABS = [['game','Partie','◎'],['phase','Phase','▶'],['army','Armées','▦'],['attack','Attaque','✶'],['rules','Règles','§'],['log','Bilan','≡']];
 
 function renderHud(){
   const c = RACECOL[S.race] || RACECOL.TERRAN, root = document.documentElement, th = root.getAttribute('data-theme');
@@ -4778,9 +4833,10 @@ function render(){
   document.documentElement.dataset.mode = SIMPLE() ? 'simple' : 'full';
   if (U.big) document.documentElement.dataset.big = '1'; else delete document.documentElement.dataset.big;
   if (SIMPLE() && SIMPLE_HIDDEN_TABS.includes(U.tab)) U.tab = 'phase';
+  if (U.tab === 'table') U.tab = 'phase';  /* Sur la table fusionné dans Phase */
   const v = $('#view'), t = U.tab;
   v.innerHTML = t === 'game' ? renderGame() : t === 'table' ? renderTable() : t === 'phase' ? renderPhase() : t === 'army' ? renderArmies() : t === 'attack' ? renderAttack() : t === 'rules' ? renderRules() : renderLog();
-  if (t === 'phase' && S.actOpen) v.insertAdjacentHTML('afterbegin', actOpenHTML());
+  if (t === 'phase' && S.actOpen && !v.querySelector('#actOpen') && !(pop && POP.stack.some(x => x.tsheet === S.actOpen.uid))) v.insertAdjacentHTML('afterbegin', actOpenHTML());
   if (t === 'attack') renderPipe();
   linkifyDOM(v);
   tableHook();
@@ -4865,6 +4921,8 @@ document.addEventListener('click', e => {
   if (d.pl){ closePop(); U.tab = 'rules'; U.pl = d.pl; saveU(); render(); const s = $('#plsheet'); if (s) s.scrollIntoView({block:'start'}); return; }
   if (d.plcase){ const [id, k] = d.plcase.split('|'); U.pl = id; saveU(); render(); const el = document.getElementById('pc-' + id + '-' + k); if (el){ el.scrollIntoView({behavior:'smooth', block:'start'}); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); } return; }
   if (d.plnav){ U.pl = d.plnav; saveU(); render(); const s = $('#plsheet'); if (s) s.scrollIntoView({block:'start'}); return; }
+  if (t.id === 'newGame' || t.id === 'ngYes'){ closePop(); const ou = S.opp.list; const setup = S.setup; fresh(S.list, ou, setup); if (!ou) S.opp.units = []; U.tab = 'phase'; save(); render(); window.scrollTo({top:0}); toast('Nouvelle partie : ' + mission().name + ' sur ' + deploy().name + '.'); return; }
+  if (t.id === 'ngNo'){ closePop(); const c = $('#ngConfirm'); if (c) c.hidden = true; return; }
   if (t.closest('.pop')) return;
   closePop();
   if (d.tab){ U.tab = d.tab; saveU(); render(); window.scrollTo({top:0}); return; }
@@ -4923,9 +4981,7 @@ document.addEventListener('click', e => {
     if (mission().scoring_model === 'activated_round') liveMarkers().filter(x => x.active && x.actRound && x.owner && (mission().level === 'STANDARD' || S.round >= 2)).forEach(x => { x.removed = true; });
     logA(`Score : toi +${sc.add.me}, adversaire +${sc.add.opp}`, 'score'); save(); render(); toast('PV ajoutés.'); return; }
   if (t.id === 'cleanBtn'){ cleanup(); save(); render(); toast('Nettoyage fait : cartes prêtes, activations remises à zéro.'); return; }
-  if (t.id === 'newGame' || t.id === 'ngYes'){ const ou = S.opp.list; const setup = S.setup; fresh(S.list, ou, setup); if (!ou) S.opp.units = []; U.tab = 'phase'; save(); render(); window.scrollTo({top:0}); toast('Nouvelle partie : ' + mission().name + ' sur ' + deploy().name + '.'); return; }
-  if (t.id === 'newGameSetup'){ const c = $('#ngConfirm'); c.hidden = false; requestAnimationFrame(() => c.scrollIntoView({behavior:'smooth', block:'center'})); return; }
-  if (t.id === 'ngNo'){ $('#ngConfirm').hidden = true; return; }
+  if (t.id === 'newGameSetup'){ openSheet(`<h3 class="fiche-t">Nouvelle partie ?</h3><p>${esc(mission().name)} sur ${esc(deploy().name)}.</p><p class="small">Le round, les PV, le journal et l’état des unités repartent à zéro.</p><div class="row" style="margin-top:12px"><button class="btn pri" id="ngYes">Oui, commencer</button><button class="btn ghost" id="ngNo">Non</button></div>`); return; }
   if (t.id === 'goPasteMe'){ loadMine(pastedList($('#pasteMe').value)); return; }
   if (t.id === 'goPasteOpp'){ loadOpp(pastedList($('#pasteOpp').value)); return; }
   if (t.id === 'saveGame'){ saveGameFile(); return; }
