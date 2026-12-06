@@ -2394,7 +2394,7 @@ function simpleActionsHTML(u){
 /* ---- onglet Phase en mode simplifié ---- */
 function simpleList(){
   const ph = PH[S.phase].id;
-  const elig = u => u.loc !== 'dead' && (ph === 'MOVEMENT' || (ph === 'ASSAULT' ? u.loc === 'table' : u.loc === 'table' && u.engaged && !isFlying(udef(u))));
+  const elig = u => !(u.summoned && u.loc !== 'table') && u.loc !== 'dead' && (ph === 'MOVEMENT' || (ph === 'ASSAULT' ? u.loc === 'table' : u.loc === 'table' && u.engaged && !isFlying(udef(u))));
   const l = S.units.filter(elig);
   return l.filter(u => !u.act[S.phase]).concat(l.filter(u => u.act[S.phase]));   // à activer d'abord, déjà jouées en bas
 }
@@ -4392,7 +4392,9 @@ document.addEventListener('click', e => {
 /* ================= onglet « Sur la table » : un écran pour jouer, une fiche d'activation par unité ================= */
 const T = {open:null, reopen:null};
 const tPh = () => PH[S.phase].id;
-const tElig = u => { const ph = tPh(); return u.loc !== 'dead' && (ph === 'MOVEMENT' || (ph === 'ASSAULT' ? u.loc === 'table' : ph === 'COMBAT' ? u.loc === 'table' && u.engaged && !isFlying(udef(u)) : false)); };
+/* unité invoquée (Holo Decoy, Roachling…) : elle n'existe que sur la table (retirée au nettoyage, Timed Life) */
+const offSummon = u => !!u.summoned && u.loc !== 'table';
+const tElig = u => { const ph = tPh(); return !offSummon(u) && u.loc !== 'dead' && (ph === 'MOVEMENT' || (ph === 'ASSAULT' ? u.loc === 'table' : ph === 'COMBAT' ? u.loc === 'table' && u.engaged && !isFlying(udef(u)) : false)); };
 const tCostLbl = (a, card) => { const ct = costTxt(a), n = costVal(a);
   if (card){ const c = S.cards.find(x => x.id === card); return `(carte ${esc(c ? nm(c.key, cardDef(c)) : '')}${n ? ', ' + esc(ct) : ''})`; }
   return n ? `(${esc(ct)})` : '(gratuit)'; };
@@ -4459,6 +4461,7 @@ function tGroup(title, arr, open){
   return `<div class="tgh">${esc(title)} <span class="muted">(${arr.length})</span></div><div class="tchips">${arr.map(tChip).join('')}</div>`;
 }
 function tSide(arr, mine){
+  arr = arr.filter(u => !offSummon(u));
   const dead = arr.filter(u => u.loc === 'dead'), live = arr.filter(u => u.loc !== 'dead');
   let h = '';
   if (mine && actPhase()){
