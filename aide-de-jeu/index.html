@@ -700,6 +700,22 @@ details.tafter[open]>summary::after,details.tstfold[open]>summary::after{content
 .phasehd.phc .turnbar{margin:8px 0 0}
 .phasehd.phc .turnbar .seg button{min-height:34px;font-size:13px;padding:4px 8px}
 @media (max-width:370px){.phasehd.phc .phc-row{flex-wrap:wrap}.phasehd.phc h2{white-space:normal}}
+/* choix du format, de la mission et du déploiement */
+.setpick{display:grid;gap:10px;grid-template-columns:1fr;margin-top:6px}
+@media (min-width:701px){.setpick{grid-template-columns:200px 1fr 1fr}}
+.setcard{display:flex;flex-direction:column;gap:3px;border:1px solid var(--line);border-radius:var(--r,8px);padding:8px 10px;background:var(--sunk)}
+.setcard .btn{margin-top:6px;align-self:flex-start}
+.pickgrid{display:grid;gap:10px;grid-template-columns:1fr;margin-top:8px}
+@media (min-width:600px){.pickgrid{grid-template-columns:1fr 1fr}}
+.pickcard{border:1px solid var(--line);border-radius:var(--r,8px);padding:8px;display:flex;flex-direction:column;gap:6px;background:var(--surface)}
+.pickcard.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.pickcard .pickmain{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:3px;color:var(--ink)}
+.pickcard .pickmain b{font-size:16px}
+.pickcard .pickmap .mapbox{margin:0}
+.pickcard .btn.small{align-self:flex-start}
+.kwlike{all:unset;cursor:pointer;font-weight:700;font-size:16px;color:var(--ink);text-decoration:underline dotted;text-underline-offset:3px}
+.pickgrid.dep{grid-template-columns:1fr 1fr}.pickgrid.dep .pickcard{padding:6px}.pickgrid.dep .kwlike{font-size:14px}
+@media (min-width:600px){.pickgrid.dep{grid-template-columns:1fr 1fr 1fr}}
 /* fenêtre ouverte (panneau du bas, fenêtre centrée, recherche) : la page derrière ne défile plus */
 html:has(body > .backdrop),html:has(body > .pop.center),html:has(.kwsov){overflow:hidden}
 .pop,.pop .popbody,.kwsov,.kwsov *{overscroll-behavior:contain}
@@ -1260,12 +1276,11 @@ function renderGame(){
   const dOpts = DEPL.map((x, i) => [i, x]).filter(([i, x]) => x.level === lvl);
   const myL = S.list, opL = S.opp.list;
   return `<div class="cols"><div class="panel"><h2>Préparer la partie</h2><p class="sub">Choisis la mission, la carte de déploiement et ta couleur. Le supply, l’escalade, la durée et les marqueurs se règlent tout seuls.</p>
-    <div class="grid2"><label class="fld"><span class="lbl">Mission Card</span><select id="selMission">${MISS.map((x, i) => opt(i, x.name + ' — ' + (x.level === 'STANDARD' ? 'Standard' : 'Skirmish'), i === S.setup.mission)).join('')}</select></label>
-      <label class="fld"><span class="lbl">Deployment Card</span><select id="selDeploy">${dOpts.map(([i, x]) => opt(i, x.name, i === S.setup.deploy)).join('')}</select></label></div>
+    ${setupPickHTML()}
     <div class="row" style="margin-top:10px"><span class="lbl">Ta couleur</span><span class="seg">${['RED','BLUE'].map(c => `<button data-colour="${c}" class="${S.setup.colour === c ? 'on' : ''}">${COLFR[c]}</button>`).join('')}</span>
       <span class="pill">${LVLFR[lvl]}</span><span class="pill">Supply ${m.supply} +${m.per_round}/round</span><span class="pill">${m.game_length} rounds</span>${m.special_win_lead ? `<span class="pill warn">Victoire si +${m.special_win_lead} PV d’avance</span>` : '<span class="pill bad">Seuil de victoire anticipée à confirmer</span>'}</div>
     ${m.to_confirm ? `<div class="note warn" style="margin-top:10px"><span class="lbl">Carte incomplète</span>${m.to_confirm.map(esc).join('<br>')}</div>` : ''}
-    <details style="margin-top:12px" open><summary>Texte de la Mission Card</summary>${missionText(m)}</details>
+    <details style="margin-top:12px"><summary>Texte de la Mission Card</summary>${missionText(m)}</details>
     <div class="row" style="margin-top:12px"><button class="btn pri" id="newGameSetup">Commencer une nouvelle partie avec ces réglages</button></div>
     <div class="row" style="margin-top:10px"><button class="btn" id="saveGame">Sauvegarder la partie</button><label class="btn" style="cursor:pointer">Reprendre une partie<input type="file" id="fileGame" accept=".json,application/json" hidden></label><span class="small muted">Pour la continuer sur un autre appareil ou un autre jour.</span></div>
     <div id="ngConfirm" hidden class="note warn" style="margin-top:8px">Le round, les PV, le journal et l’état des unités repartent à zéro. <button class="btn" id="ngYes">Oui, commencer</button> <button class="btn ghost" id="ngNo">Non</button></div></div>
@@ -5362,6 +5377,67 @@ try { render(); } catch(e){}
   const set = () => { document.documentElement.style.scrollPaddingTop = (hud.offsetHeight + 8) + 'px'; };
   set(); if ('ResizeObserver' in window) new ResizeObserver(set).observe(hud); else addEventListener('resize', set);
 })();
+/* ================= choix du format, de la Mission Card et de la Deployment Card (fenêtres avec fiches et plans) ================= */
+var MIS_SUM = {  /* var/function : utilisables dès le premier affichage (ce fichier est chargé après renderGame) */
+  activated_round:'Marqueurs activés au hasard ; un marqueur contrôlé rapporte le numéro du round où il a été activé.',
+  colour_1_2:'1 PV par marqueur contrôlé neutre ou à ta couleur, 2 PV s’il est à la couleur adverse.',
+  opp_2:'2 PV par marqueur contrôlé à la couleur adverse ; action Gather : +1 PV.',
+  sabotage:'Les marqueurs contrôlés neutres ou adverses rapportent leur niveau de Sabotage (1 à 3).',
+  frontlines:'1 PV par marqueur contrôlé, +2 PV s’il a été repris à l’adversaire ce round.',
+  quarters:'1 PV par quart de table où ton supply domine ; 2 PV pour le marqueur 5.',
+  claim:'Les unités CLAIM les marqueurs pour marquer (carte incomplète : voir le texte complet).'
+};
+function misFacts(m){ return `Supply ${m.supply} +${m.per_round}/round · ${m.game_length} rounds${m.special_win_lead ? ' · victoire si +' + m.special_win_lead + ' PV' : ''}`; }
+/* plan d'un déploiement quelconque (sans toucher à la partie en cours) */
+function deployMapSVG(i){
+  const keep = S.setup.deploy; S.setup.deploy = i;
+  let h; try { h = mapSVG({markers:mkMarkers()}); } finally { S.setup.deploy = keep; }
+  return h;
+}
+function setupPickHTML(){
+  const m = mission(), d = deploy();
+  return `<div class="setpick">
+    <label class="fld"><span class="lbl">Format</span><select id="selFormat">${['STANDARD','SKIRMISH'].map(l => opt(l, LVLFR[l], l === m.level)).join('')}</select></label>
+    <div class="setcard"><span class="lbl">Mission Card</span><b>${esc(m.name)}</b><span class="small muted">${esc(misFacts(m))}</span><button class="btn" data-pickmisopen="1">Choisir la Mission Card</button></div>
+    <div class="setcard"><span class="lbl">Deployment Card</span><b>${esc(d.name)}</b><span class="small muted">Plan ci-dessous (ou à droite)</span><button class="btn" data-pickdepopen="1">Choisir la Deployment Card</button></div>
+  </div>`;
+}
+function misPickHTML(){
+  const lvl = mission().level;
+  return `<h3 class="fiche-t">Mission Card · ${esc(LVLFR[lvl])}</h3><p class="small muted">Touche une carte pour la choisir.</p><div class="pickgrid">${MISS.map((m, i) => [i, m]).filter(([i, m]) => m.level === lvl).map(([i, m]) =>
+    `<div class="pickcard ${i === S.setup.mission ? 'on' : ''}"><button class="pickmain" data-pickmis="${i}"><b>${esc(m.name)}</b><span class="small">${esc(misFacts(m))}</span><span class="small muted">${esc(MIS_SUM[m.scoring_model] || '')}</span></button><button class="btn ghost small" data-misfull="${i}">Texte complet</button></div>`).join('')}</div>`;
+}
+function depPickHTML(){
+  const lvl = mission().level;
+  return `<h3 class="fiche-t">Deployment Card · ${esc(LVLFR[lvl])}</h3><p class="small muted">Touche un plan pour le choisir ; touche le nom pour voir la carte en grand.</p><div class="pickgrid dep">${DEPL.map((d, i) => [i, d]).filter(([i, d]) => d.level === lvl).map(([i, d]) =>
+    `<div class="pickcard ${i === S.setup.deploy ? 'on' : ''}"><button class="kwlike" data-depfull="${i}">${esc(d.name)}</button><button class="pickmain pickmap" data-pickdep="${i}" aria-label="Choisir ${esc(d.name)}">${deployMapSVG(i)}</button></div>`).join('')}</div>`;
+}
+function depFullHTML(i){
+  const d = DEPL[i], e = d.entry || {};
+  return `<h3 class="fiche-t">${esc(d.name)}</h3>${deployMapSVG(i)}
+    <p class="small"><b>Bords d’entrée Rouge :</b> ${esc((e.RED || []).join(', '))}<br><b>Bords d’entrée Bleu :</b> ${esc((e.BLUE || []).join(', '))}</p>
+    <p class="small muted">Bandes colorées : Entry Edges et Zone of Influence (6"). Marqueurs 1 et 3 rouges, 2 et 4 bleus, 5 neutre.</p>
+    <div class="row"><button class="btn pri" data-pickdep="${i}">Choisir ce déploiement</button></div>`;
+}
+const setupChanged = () => { S.markers = mkMarkers(); save(); render(); };
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-pickmisopen],[data-pickdepopen],[data-pickmis],[data-pickdep],[data-misfull],[data-depfull]'); if (!t) return;
+  e.stopPropagation(); e.preventDefault(); const d = t.dataset;
+  if (d.pickmisopen){ openSheet(misPickHTML()); if (pop) pop.classList.add('wide'); return; }
+  if (d.pickdepopen){ openSheet(depPickHTML()); if (pop) pop.classList.add('wide'); return; }
+  if (d.pickmis){ S.setup.mission = +d.pickmis; closePop(); setupChanged(); toast('Mission : ' + mission().name + '.'); return; }
+  if (d.pickdep){ S.setup.deploy = +d.pickdep; closePop(); setupChanged(); toast('Déploiement : ' + deploy().name + '.'); return; }
+  if (d.misfull){ POP.stack.push({html:`<h3 class="fiche-t">${esc(MISS[+d.misfull].name)}</h3><p class="small">${esc(misFacts(MISS[+d.misfull]))}</p>${missionText(MISS[+d.misfull])}<div class="row" style="margin-top:10px"><button class="btn pri" data-pickmis="${+d.misfull}">Choisir cette mission</button></div>`}); renderPop(); if (pop) pop.classList.add('wide'); linkifyDOM(pop); return; }
+  if (d.depfull){ POP.stack.push({html:depFullHTML(+d.depfull)}); renderPop(); if (pop) pop.classList.add('wide'); return; }
+}, true);
+document.addEventListener('change', e => {
+  if (e.target.id !== 'selFormat') return;
+  e.stopPropagation(); const lvl = e.target.value; if (lvl === mission().level) return;
+  const name = mission().name;
+  let mi = MISS.findIndex(x => x.level === lvl && x.name === name); if (mi < 0) mi = MISS.findIndex(x => x.level === lvl);
+  S.setup.mission = mi; S.setup.deploy = DEPL.findIndex(x => x.level === lvl); setupChanged();
+  toast('Format ' + LVLFR[lvl] + ' : ' + mission().name + ' sur ' + deploy().name + '.');
+}, true);
 </script>
 <script>
 /* ---------- fiche d'activation (aide de jeu) ---------- */
