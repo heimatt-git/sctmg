@@ -1,10 +1,10 @@
 {
  "metadata": {
   "game": "StarCraft: Tabletop Miniatures Game (Archon Studio)",
-  "database_version": "2.7.0",
+  "database_version": "2.8.0",
   "schema_version": "2.0-unified",
-  "last_updated": "2026-11-26",
-  "cost_table_version": "Units and Upgrade Points 09.10.2026 (PDF officiel)",
+  "last_updated": "2026-12-10",
+  "cost_table_version": "Units and Upgrade Points 24.11.2026 (PDF officiel)",
   "status": "COMPLET — 3 races vérifiées carte par carte et recoupées avec la table de coûts officielle Sept 2026.",
   "sources": {
    "ZERG": "Zerg-Database-v1.1.json",
@@ -130,6 +130,11 @@
     "version": "2.7.0",
     "date": "2026-11-26",
     "notes": "Zerg : Faction Card Stukov's Forces (Ashes of the UED, Infestation, Hostile Incubation) ; cartes Virus Weighted Pustule et Hungering Infestation (rangées dans creep_cards, champ virus=true) ; unités Stukov (Héros), Infested Marine (6 fig., 160), Infested Trooper (3 fig., 210), Infested Goliath (180) et Infested Siege Tank (220) (copies des unités Terran, coûts CP convertis en BM, no_burrow) ; structure Infested Missile Turret. Source : app officielle. Wild Mutation fixé à 10 minéraux (l'app affiche 1). Statut INFESTATION ajouté aux keyword_rules. Aucune donnée existante modifiée."
+   },
+   {
+    "version": "2.8.0",
+    "date": "2026-12-10",
+    "notes": "Planches W4 (Archon, déc. 2026) et tableau de coûts 24.11.2026 : Firebat, Barracks (Reactor) ; Alarak, Slayer, Reaver, Scarabs, Tal'darim Pylon, Faction Card Tal'darim, Robotics Support Bay ; Infested Barracks, Infested Command Center, Hive, Healing Pathogen ; cartes Stukov v1.10.26 ; Wild Mutation 0 minéral."
    }
   ]
  },
@@ -330,7 +335,7 @@
       "ELITE": 2,
       "HERO": 1
      },
-     "card_version": "app",
+     "card_version": "v1.10.26",
      "source": "App officielle StarCraft TMG (captures fournies par l'utilisateur, 26.11.2026)",
      "abilities": {
       "ASHES_OF_THE_UED": {
@@ -347,7 +352,7 @@
       "HOSTILE_INCUBATION": {
        "type": "ACTIVE",
        "phase": "MOVEMENT",
-       "text": "If there is no Friendly Infested Missile Turret on the battlefield, set a Friendly Infested Missile Turret Unit anywhere on the GROUND LEVEL of the battlefield more than 10\" away from any Enemy model. This Round, the Missile Turret is not eligible to use its Special Abilities (excluding Structure).",
+       "text": "If there is no Friendly Infested Missile Turret on the battlefield, set a Friendly Infested Missile Turret Unit anywhere on the GROUND LEVEL of the battlefield more than 10\" away from any Enemy model. This Round, the Infested Missile Turret is not eligible to use its Special Abilities (excluding Structure).",
        "builder_effect": {
         "kind": "creep_source",
         "weight": 1.5,
@@ -456,7 +461,7 @@
      ],
      "unique": true,
      "gas_cost": 5,
-     "card_version": "app",
+     "card_version": "v1.10.26",
      "source": "App officielle StarCraft TMG (captures fournies par l'utilisateur, 26.11.2026)",
      "abilities": {
       "FETID_TOUCH": {
@@ -482,7 +487,7 @@
      ],
      "unique": true,
      "gas_cost": 10,
-     "card_version": "app",
+     "card_version": "v1.10.26",
      "source": "App officielle StarCraft TMG (captures fournies par l'utilisateur, 26.11.2026)",
      "abilities": {
       "GROWING_INFESTATION": {
@@ -490,6 +495,30 @@
        "phase": "ANY",
        "text": "While an Enemy Unit has the INFESTATION Status, it is not eligible to use or to be targeted by any Enemy Reaction Special Ability, except Restoration.",
        "display_name": "Growing Infestation"
+      },
+      "STUKOVS_CREEP": {
+       "type": "PASSIVE",
+       "phase": "ANY",
+       "text": "If an Enemy Unit ends a Move, Deploy, Run, Charge or Disengage action Within 1\" of a Friendly Creep Tumor token, remove that token from the battlefield. Creep Tumor tokens have STAY IN PLAY and DISPLACEMENT.",
+       "display_name": "Stukov's Creep"
+      }
+     }
+    },
+    "Healing_Pathogen": {
+     "display_name": "Healing Pathogen",
+     "virus": true,
+     "faction_tags": [
+      "Zerg",
+      "Stukov's Forces"
+     ],
+     "unique": true,
+     "gas_cost": 0,
+     "card_version": "v1.10.26",
+     "abilities": {
+      "UNIVERSAL_CARRIER": {
+       "type": "PASSIVE",
+       "phase": "ANY",
+       "text": "While an Enemy Unit has the INFESTATION Status, immediately after its supply is reduced or it is destroyed, target any Friendly Biological Unit Within 12\". This Friendly Unit resolves the HEAL (2) effect."
       },
       "STUKOVS_CREEP": {
        "type": "PASSIVE",
@@ -786,6 +815,80 @@
        "type": "ACTIVE",
        "phase": "MOVEMENT",
        "text": "The active, Unengaged Ground Unit is returned to Reserves instead of performing an action."
+      }
+     }
+    },
+    "Infested_Barracks": {
+     "display_name": "Infested Barracks",
+     "faction_tags": [
+      "Zerg"
+     ],
+     "unique": false,
+     "gas_cost": 30,
+     "resource_generated": 1,
+     "grants_army_slots": {
+      "CORE": 1
+     },
+     "card_version": "v1.10.26",
+     "abilities": {
+      "FOR_THE_SWARM": {
+       "type": "ACTIVE",
+       "phase": "MOVEMENT",
+       "text": "The active Biological Ground Unit performs a 2\" Move action. This does not count towards its action limit.",
+       "display_name": "For the Swarm!"
+      }
+     }
+    },
+    "Infested_Command_Center": {
+     "display_name": "Infested Command Center",
+     "faction_tags": [
+      "Zerg",
+      "Stukov's Forces"
+     ],
+     "unique": true,
+     "gas_cost": 30,
+     "resource_generated": 1,
+     "grants_army_slots": {
+      "ELITE": 1
+     },
+     "card_version": "v1.10.26",
+     "abilities": {
+      "PARASITIC_BIO_TOXINS": {
+       "type": "REACTION",
+       "phase": "MOVEMENT",
+       "text": "Immediately after a Friendly Infested Unit ends their action Within 8\" of an Enemy Unit. That Enemy Unit gains the INFESTATION Status, this effect is treated as a DEBUFF.",
+       "display_name": "Parasitic Bio-Toxins"
+      },
+      "SCANNER_SWEEP": {
+       "type": "ACTIVE",
+       "phase": "MOVEMENT",
+       "text": "Set a Faction Indicator anywhere on the battlefield. While Enemy Units are Within 6\" of this Faction Indicator, they lose the HIDDEN Status."
+      }
+     }
+    },
+    "Hive": {
+     "display_name": "Hive",
+     "faction_tags": [
+      "Zerg"
+     ],
+     "unique": true,
+     "gas_cost": 35,
+     "resource_generated": 1,
+     "grants_army_slots": {
+      "ELITE": 1,
+      "CORE": 1
+     },
+     "card_version": "v1.10.26",
+     "abilities": {
+      "BRUTAL_INSTINCT": {
+       "type": "REACTION",
+       "phase": "MOVEMENT",
+       "text": "Immediately after an Enemy Unit ends its Activation Within 12\" of a Friendly Ground Unit. That Friendly Unit gains or loses the BURROWED Status."
+      },
+      "CREEP_SPREAD": {
+       "type": "ACTIVE",
+       "phase": "MOVEMENT",
+       "text": "Set a Creep Tumor token on the battlefield Within 6\" (Line of Sight is not required) of either a Friendly Entry Edge or an existing Friendly Creep Tumor token."
       }
      }
     }
@@ -2782,7 +2885,7 @@
       "Zerg",
       "Stukov's Forces"
      ],
-     "card_version": "app",
+     "card_version": "v1.10.26",
      "source": "App officielle StarCraft TMG (captures fournies par l'utilisateur, 26.11.2026)",
      "display_name": "Stukov",
      "unique": true,
@@ -2828,7 +2931,8 @@
        "type": "PASSIVE",
        "phase": "ANY",
        "text": "Treat the Supply characteristic of any Enemy Unit that has the INFESTATION Status and is Within 6\" as reduced by 1 (to a minimum of 0) for Controlling and Contesting Mission Markers, and completing objectives.",
-       "display_name": "Plague Warden"
+       "display_name": "Plague Warden",
+       "note": "Carte v1.10.26 : imprimée dans la zone UPGRADE, mais absente du tableau de coûts 24.11.2026 (aucun prix) : gardée comme capacité de base en attendant confirmation."
       },
       "SPREAD_INFESTATION": {
        "type": "ACTIVE",
@@ -2845,7 +2949,7 @@
        "cost": {
         "BM": 1
        },
-       "text": "Target an Enemy Unit Within 8\" that has the INFESTATION Status. That Unit counts as Activated in this Phase (set an Activation Marker next to it) and remove the INFESTATION Status from that Unit. You may target any Non-Unique Infested Friendly Unit that is Within 8\" of the previously targeted Enemy Unit. Remove the Activation Marker from that targeted Friendly Unit.",
+       "text": "Target an Enemy Unit Within 8\" that has the INFESTATION Status. That Unit counts as Activated in this Phase (set an Activation Marker next to it) and remove the INFESTATION Status from that Unit. You may target any Non-Unique Friendly Unit with the Infested Combat Tag that is Within 8\" of the previously targeted Enemy Unit. Remove the Activation Marker from that targeted Friendly Unit.",
        "display_name": "Admiral of the Infested"
       },
       "BIO_KILL_SWITCH": {
@@ -2855,7 +2959,8 @@
         "BM": 0
        },
        "text": "Each Enemy Unit with the INFESTATION Status on the Battlefield suffers Damage (2). Immediately after this Special Ability is resolved, Remove the INFESTATION Status from Units that suffered Damage.",
-       "display_name": "Bio-Kill Switch"
+       "display_name": "Bio-Kill Switch",
+       "note": "Carte v1.10.26 : imprimée dans la zone UPGRADE, mais absente du tableau de coûts 24.11.2026 (aucun prix) : gardée comme capacité de base en attendant confirmation."
       },
       "CORRODE_ARMOR": {
        "type": "REACTION",
@@ -2863,7 +2968,7 @@
        "cost": {
         "BM": 1
        },
-       "text": "Immediately after this Unit resolves a Ranged Attack against an Enemy Unit, the targeted Unit suffers the DEBUFF Armour (1).",
+       "text": "Immediately after this Unit resolves a Ranged Attack against an Enemy Unit, the target Unit gains the DEBUFF Armour (1).",
        "display_name": "Corrode Armor"
       },
       "DEVASTATING_CHARGE": {
@@ -2906,7 +3011,7 @@
       "Zerg",
       "Stukov's Forces"
      ],
-     "card_version": "app",
+     "card_version": "v1.10.26",
      "source": "App officielle StarCraft TMG (captures fournies par l'utilisateur, 26.11.2026)",
      "display_name": "Infested Marine",
      "unique": false,
@@ -3070,11 +3175,11 @@
       "Wild_Mutation": {
        "phase": "COMBAT",
        "mineral_cost": {
-        "6": 10
+        "6": 0
        },
        "upgrade_kind": "WEAPON_ADDED",
        "display_name": "Wild Mutation",
-       "rules_note": "L'app affiche 1 minéral et « FOR Infested C-14 Rifle » ; coût fixé à 10 et arme de combat ajoutée sans retirer le fusil (décision de l'utilisateur, 26.11.2026).",
+       "rules_note": "Tableau de coûts 24.11.2026 : 0 minéral (au lieu de 10). Carte v1.10.26 : « FOR Infested C-14 Rifle ». Arme de combat ajoutée sans retirer le fusil (décision de l'utilisateur du 26.11.2026, conservée).",
        "weapon_added": {
         "rng": "E",
         "target": "Ground",
@@ -3093,7 +3198,7 @@
       "Zerg",
       "Stukov's Forces"
      ],
-     "card_version": "app",
+     "card_version": "v1.10.26",
      "source": "App officielle StarCraft TMG (captures fournies par l'utilisateur, 26.11.2026)",
      "display_name": "Infested Trooper",
      "unique": false,
@@ -3807,8 +3912,8 @@
        ]
       }
      },
-     "unique": false,
-     "card_version": "app",
+     "unique": true,
+     "card_version": "v1.10.26",
      "source": "App officielle StarCraft TMG (captures fournies par l'utilisateur, 26.11.2026)",
      "upgrades": {}
     }
@@ -4254,6 +4359,31 @@
         "amount": 2,
         "target_tag": "Mechanical"
        }
+      }
+     }
+    },
+    "Barracks_Reactor": {
+     "display_name": "Barracks (Reactor)",
+     "faction_tags": [
+      "Terran"
+     ],
+     "unique": true,
+     "gas_cost": 35,
+     "resource_generated": 1,
+     "grants_army_slots": {
+      "CORE": 3
+     },
+     "card_version": "v1.10.26",
+     "abilities": {
+      "GO_GO_GO": {
+       "type": "ACTIVE",
+       "phase": "MOVEMENT",
+       "text": "The active Biological Unit performs a 2\" Move action. This does not count towards its action limit."
+      },
+      "TERRAN_CHARGE": {
+       "type": "REACTION",
+       "phase": "ASSAULT",
+       "text": "Immediately after a Friendly Biological Unit completes a successful Charge, resolve the IMPACT (1) 4+ effect."
       }
      }
     }
@@ -5915,6 +6045,137 @@
        "upgrade_kind": "ABILITY"
       }
      }
+    },
+    "Firebat": {
+     "faction_tags": [
+      "Terran"
+     ],
+     "combat_role": "DAMAGE DEALER",
+     "army_slot": "CORE",
+     "combat_tags": [
+      "Armoured",
+      "Biological",
+      "Ground"
+     ],
+     "base_mm": 40,
+     "card_version": "v1.10.26",
+     "stats": {
+      "shield": 0,
+      "speed": 4,
+      "speed_last_model": 7,
+      "armour": "5+",
+      "evade": "6+",
+      "hp": 3,
+      "size": 2
+     },
+     "supply_profile": [
+      {
+       "models_min": 1,
+       "models_max": 2,
+       "supply": 0
+      },
+      {
+       "models_min": 3,
+       "models_max": 4,
+       "supply": 1
+      },
+      {
+       "models_min": 5,
+       "models_max": 6,
+       "supply": 2
+      }
+     ],
+     "composition_options": [
+      {
+       "models": 4,
+       "mineral_cost": 160,
+       "supply_value": 1
+      },
+      {
+       "models": 6,
+       "mineral_cost": 210,
+       "supply_value": 2
+      }
+     ],
+     "abilities": {
+      "STIMPACK": {
+       "type": "ACTIVE",
+       "phase": "MOVEMENT",
+       "cost": {
+        "CP": 1
+       },
+       "text": "This Unit suffers NON-LETHAL DAMAGE (2). This Unit gains BUFF Speed (3), its Perdition Flamethrower, and all Close Combat Weapons gain PRECISION (3).",
+       "builder_effect": {
+        "kind": "stim",
+        "precision": 3,
+        "weapons": [
+         "PERDITION_FLAMETHROWER"
+        ],
+        "close_combat": true,
+        "self_damage": 2
+       }
+      },
+      "FIRE_IT_UP": {
+       "type": "PASSIVE",
+       "phase": "ASSAULT",
+       "text": "When this Unit makes a Ranged Attack with its Perdition Flamethrower, you may choose 1 model in this Unit to attack using a Flamer Template (FT) instead of rolling its regular Rate of Attack (RoA). If this Unit's Current Supply Value is 2, you may choose up to 2 models to attack using Flamer Templates instead."
+      }
+     },
+     "weapons": {
+      "PERDITION_FLAMETHROWER": {
+       "phase": "ASSAULT",
+       "rng": 8,
+       "target": "Ground",
+       "roa": 2,
+       "hit": "3+",
+       "surge_type": "Light",
+       "s_dice": "D3",
+       "dmg": 1,
+       "keywords": [
+        "ANTI-EVADE (1)",
+        "INSTANT"
+       ]
+      },
+      "FLAME_STRIKE": {
+       "phase": "COMBAT",
+       "rng": "E",
+       "target": "Ground",
+       "roa": 2,
+       "hit": "3+",
+       "surge_type": "Light",
+       "s_dice": "D3",
+       "dmg": 1,
+       "keywords": []
+      }
+     },
+     "upgrades": {
+      "Incinerator_Gauntlets": {
+       "phase": "MOVEMENT",
+       "mineral_cost": {
+        "4": 20,
+        "6": 20
+       },
+       "type": "ACTIVE",
+       "cost": {
+        "CP": 1
+       },
+       "display_name": "Incinerator Gauntlets",
+       "upgrade_kind": "ABILITY",
+       "text": "Set a Fire Wall token Within 4\" in an unoccupied space. If a Unit's Leading Model's path of travel passes through this token, or if any model in a Unit ends either a Move, Deploy, Run, Charge, Disengage, or Close Ranks action, or is Set Within 1\" of this token, remove the Fire Wall token from the battlefield before executing that move. If you do, that Unit suffers HITS 5 (1). If that Unit performed a Charge action, it cannot resolve the IMPACT effect."
+      },
+      "Need_A_Light": {
+       "phase": "COMBAT",
+       "mineral_cost": {
+        "4": 20,
+        "6": 20
+       },
+       "type": "PASSIVE",
+       "display_name": "Need A Light?",
+       "upgrade_kind": "ABILITY",
+       "text": "When this Unit makes a Close Combat Attack with its Flame Strike, you may choose 1 model in this Unit to attack using a Flamer Template (FT) instead of rolling its regular Rate of Attack (RoA)."
+      }
+     },
+     "unique": false
     }
    },
    "summoned_units": {
@@ -6320,6 +6581,36 @@
        "text": "Instead of performing an action, select one other Friendly Biological Unit that has already been Activated this Phase. That Unit immediately performs one action available in the current Phase, then suffers NON-LETHAL DAMAGE (3)."
       }
      }
+    },
+    "Taldarim": {
+     "display_name": "Tal'darim",
+     "race": "PROTOSS",
+     "faction_tags": [
+      "Protoss",
+      "Tal'darim"
+     ],
+     "unique": true,
+     "resource": "PE",
+     "resource_generated": 0,
+     "card_version": "v1.10.26",
+     "starting_army_slots": {
+      "CORE": 4,
+      "ELITE": 1,
+      "HERO": 1
+     },
+     "note": "Aucune case de ressource (PE) imprimée sur cette Faction Card (planche W4) : génère 0 PE, contrairement aux autres Faction Cards Protoss.",
+     "abilities": {
+      "CHAIN_OF_ASCENSION": {
+       "type": "PASSIVE",
+       "phase": "ANY",
+       "text": "Calculate the total lost Supply of all Friendly Units. While this total is: 4 or more: All your Units' first used weapons gain PRECISION (1). 6 or more: All your Units' first used weapons gain CRITICAL HIT (1)."
+      },
+      "PROXY_PYLON": {
+       "type": "ACTIVE",
+       "phase": "MOVEMENT",
+       "text": "If there is no Friendly Tal'darim Pylon on the battlefield, set a Friendly Tal'darim Pylon Unit anywhere on the GROUND LEVEL of the battlefield more than 10\" away from any Enemy model. This Round, the Tal'darim Pylon is not eligible to use its Special Abilities (excluding Structure)."
+      }
+     }
     }
    },
    "creep_cards": {},
@@ -6693,6 +6984,26 @@
         "per_round": 1,
         "exhaust": false
        }
+      }
+     }
+    },
+    "Robotics_Support_Bay": {
+     "display_name": "Robotics Support Bay",
+     "faction_tags": [
+      "Protoss"
+     ],
+     "unique": true,
+     "gas_cost": 35,
+     "resource_generated": 1,
+     "grants_army_slots": {
+      "ELITE": 2
+     },
+     "card_version": "v1.10.26",
+     "abilities": {
+      "MASTER_OF_ROBOTICS": {
+       "type": "ACTIVE",
+       "phase": "MOVEMENT",
+       "text": "The active Mechanical Unit resolves the HEAL (2) effect."
       }
      }
     }
@@ -8282,9 +8593,589 @@
        }
       }
      }
+    },
+    "Alarak": {
+     "faction_tags": [
+      "Protoss"
+     ],
+     "combat_role": "DAMAGE DEALER",
+     "army_slot": "HERO",
+     "combat_tags": [
+      "Biological",
+      "Psionic",
+      "Ground"
+     ],
+     "base_mm": 40,
+     "card_version": "v1.10.26",
+     "stats": {
+      "shield": 3,
+      "speed": 7,
+      "speed_last_model": null,
+      "armour": "4+",
+      "evade": "5+",
+      "hp": 6,
+      "size": 2
+     },
+     "supply_profile": [
+      {
+       "models_min": 1,
+       "models_max": 1,
+       "supply": 1
+      }
+     ],
+     "composition_options": [
+      {
+       "models": 1,
+       "mineral_cost": 260,
+       "supply_value": 1
+      }
+     ],
+     "abilities": {
+      "SACRIFICE": {
+       "type": "REACTION",
+       "phase": "ANY",
+       "cost": {
+        "PE": 1
+       },
+       "text": "When this Unit receives Damage, target another Friendly Biological Unit Within 8\". The targeted Unit suffers 2 Damage, and the Damage received by this Unit is reduced by 2 (when Empowered, reduced by 3)."
+      },
+      "COMMANDER": {
+       "type": "PASSIVE",
+       "phase": "ANY",
+       "text": "Treat this Unit's Supply characteristic as increased by 1 for Controlling and Contesting Mission Markers, completing objectives, and resolving Disengage checks."
+      },
+      "HIGHLORD_OF_THE_TALDARIM": {
+       "type": "PASSIVE",
+       "phase": "ANY",
+       "text": "Calculate the total lost Supply of all Friendly Units (a Unit's lost Supply is its initial Supply Value minus its Current Supply Value). While this total is: 2 or more: When this Unit resolves IMPACT, it generates 3 additional IMPACT dice. 4 or more: This Unit's weapons gain INSTANT. 6 or more: This Unit's abilities are Empowered.",
+       "display_name": "Highlord of the Tal'darim"
+      },
+      "WRATH_OF_THE_HIGHLORD": {
+       "type": "ACTIVE",
+       "phase": "ASSAULT",
+       "cost": {
+        "PE": 0
+       },
+       "text": "Target another Friendly Biological Unit Within 8\". The targeted Unit suffers 2 Damage, and this Unit performs a 4\" Run Action (when Empowered, perform a 6\" Run Action)."
+      },
+      "DESTRUCTION_WAVE": {
+       "type": "ACTIVE",
+       "phase": "ASSAULT",
+       "cost": {
+        "PE": 0
+       },
+       "text": "Target another Friendly Biological Unit Within 8\". The targeted Friendly Unit suffers 2 Damage. Then target an Enemy Unit Within 8\" of this Unit. The targeted Enemy Unit suffers HITS 4 (1) (when Empowered, HITS 6 (1))."
+      },
+      "EMPOWER_ME": {
+       "type": "ACTIVE",
+       "phase": "ASSAULT",
+       "cost": {
+        "PE": 0
+       },
+       "text": "Target another Friendly Biological Unit Within 8\". The targeted Unit suffers 2 Damage, and this Unit's Bane Blades get BUFF RoA (4) (when Empowered, BUFF RoA (6))."
+      },
+      "DEVASTATING_CHARGE": {
+       "type": "PASSIVE",
+       "phase": "ASSAULT",
+       "text": "Immediately after this Unit completes a successful Charge, resolve the IMPACT (6) 4+ effect."
+      }
+     },
+     "weapons": {
+      "BANE_BLADES": {
+       "phase": "COMBAT",
+       "rng": "E",
+       "target": "Ground",
+       "roa": 6,
+       "hit": "2+",
+       "surge_type": [
+        "Light",
+        "Armoured"
+       ],
+       "s_dice": "D3+1",
+       "dmg": 1,
+       "keywords": []
+      }
+     },
+     "upgrades": {},
+     "unique": true
+    },
+    "Slayer_Stalker": {
+     "display_name": "Slayer (Stalker)",
+     "faction_tags": [
+      "Protoss",
+      "Tal'darim"
+     ],
+     "combat_role": "DAMAGE DEALER",
+     "army_slot": "ELITE",
+     "combat_tags": [
+      "Armoured",
+      "Mechanical",
+      "Ground"
+     ],
+     "base_mm": 80,
+     "card_version": "v1.10.26",
+     "stats": {
+      "shield": 3,
+      "speed": 4,
+      "speed_last_model": 8,
+      "armour": "4+",
+      "evade": "6+",
+      "hp": 6,
+      "size": 3
+     },
+     "supply_profile": [
+      {
+       "models_min": 1,
+       "models_max": 1,
+       "supply": 1
+      },
+      {
+       "models_min": 2,
+       "models_max": 2,
+       "supply": 2
+      }
+     ],
+     "composition_options": [
+      {
+       "models": 1,
+       "mineral_cost": 180,
+       "supply_value": 1
+      },
+      {
+       "models": 2,
+       "mineral_cost": 280,
+       "supply_value": 2
+      }
+     ],
+     "abilities": {
+      "SQUADRON": {
+       "type": "PASSIVE",
+       "phase": "ANY",
+       "text": "This Unit's Horizontal Coherency is 4\"."
+      },
+      "SEEK_BLOODSHED": {
+       "type": "REACTION",
+       "phase": "ANY",
+       "cost": {
+        "PE": 1
+       },
+       "text": "When the Current Supply Value of another Friendly Unit Within 12\" of this Unit is reduced, this Unit, if Unengaged, may perform a Move action Directly Towards that Friendly Unit."
+      },
+      "BLOODSHARD_BLINK": {
+       "type": "PASSIVE",
+       "phase": "ANY",
+       "text": "Immediately before this Unit resolves any PLACE effect, you may target one Enemy Unit. This Unit's weapons gain BUFF ROA (1) against the targeted Unit, but this Unit must perform PLACE Directly Towards the chosen Unit."
+      },
+      "BLINK": {
+       "type": "ACTIVE",
+       "phase": "MOVEMENT",
+       "cost": {
+        "PE": 1
+       },
+       "text": "Resolve the PLACE (6) effect. Models set by this effect cannot be set up Within the Engagement Range of any Enemy Unit."
+      }
+     },
+     "weapons": {
+      "PARTICLE_DISRUPTORS": {
+       "phase": "ASSAULT",
+       "rng": 12,
+       "target": "All",
+       "roa": 4,
+       "hit": "3+",
+       "surge_type": "Armoured",
+       "s_dice": "D3",
+       "dmg": 2,
+       "keywords": []
+      },
+      "STOMP": {
+       "phase": "COMBAT",
+       "rng": "E",
+       "target": "Ground",
+       "roa": 2,
+       "hit": "5+",
+       "surge_type": null,
+       "s_dice": null,
+       "dmg": 1,
+       "keywords": []
+      }
+     },
+     "upgrades": {},
+     "unique": false,
+     "design_note": "Variante Tal'darim du Stalker : uniquement avec la Faction Card Tal'darim."
+    },
+    "Reaver": {
+     "faction_tags": [
+      "Protoss"
+     ],
+     "combat_role": "DAMAGE DEALER",
+     "army_slot": "ELITE",
+     "combat_tags": [
+      "Armoured",
+      "Mechanical",
+      "Ground"
+     ],
+     "base_mm": 150,
+     "card_version": "v1.10.26",
+     "stats": {
+      "shield": 6,
+      "speed": 6,
+      "speed_last_model": null,
+      "armour": "5+",
+      "evade": "-",
+      "hp": 8,
+      "size": 4
+     },
+     "supply_profile": [
+      {
+       "models_min": 1,
+       "models_max": 1,
+       "supply": 2
+      }
+     ],
+     "composition_options": [
+      {
+       "models": 1,
+       "mineral_cost": 200,
+       "supply_value": 2
+      }
+     ],
+     "abilities": {
+      "LARGE": {
+       "type": "PASSIVE",
+       "phase": "ANY",
+       "text": "When this Unit's Leading Model moves, it cannot pass through physical gaps smaller than 3\" wide, regardless of its size. If the Leading Model's path of travel passes through, or any model in this Unit ends its movement on a Size 0 or Size 1 Impassible Terrain piece (excluding Tokens) during any movement action, that terrain piece is immediately removed from the game."
+      },
+      "LIMITED_ARTIFICIAL_INTELLIGENCE": {
+       "type": "PASSIVE",
+       "phase": "ANY",
+       "text": "If this Unit is a parent to any SUMMONED Unit, it cannot SUMMON another one."
+      },
+      "MICROFACTORY": {
+       "type": "ACTIVE",
+       "phase": "MOVEMENT",
+       "cost": {
+        "PE": 2
+       },
+       "text": "This Unit's Scarab Special Ability can be used this Round even if it was already used."
+      },
+      "SCARAB": {
+       "type": "ACTIVE",
+       "phase": "MOVEMENT",
+       "cost": {
+        "PE": 0
+       },
+       "text": "Once per Game. Resolve the SUMMON (Scarab) effect. Then, the Scarab may immediately perform a Move action.",
+       "restriction": "Once per Game",
+       "display_name": "Scarab"
+      },
+      "SIEGE_TRIANGULATION": {
+       "type": "ACTIVE",
+       "phase": "ASSAULT",
+       "cost": {
+        "PE": 1
+       },
+       "text": "Move a Scarab, Solarite Scarab or Phasing Scarab created by this Unit up to 5\"."
+      },
+      "INDOMITABLE": {
+       "type": "PASSIVE",
+       "phase": "ASSAULT",
+       "text": "While Engaged, this Unit may target and be targeted by Unengaged Enemy Units. In both cases, the defending Unit gains an Evade Roll against those attacks."
+      }
+     },
+     "weapons": {
+      "CRAWL_OVER": {
+       "phase": "COMBAT",
+       "rng": "E",
+       "target": "Ground",
+       "roa": 2,
+       "hit": "2+",
+       "surge_type": null,
+       "s_dice": null,
+       "dmg": 1,
+       "keywords": []
+      }
+     },
+     "upgrades": {
+      "Solarite_Scarab": {
+       "phase": "MOVEMENT",
+       "mineral_cost": {
+        "1": 20
+       },
+       "type": "ACTIVE",
+       "cost": {
+        "PE": 0
+       },
+       "restriction": "Once per Game",
+       "display_name": "Solarite Scarab",
+       "upgrade_kind": "ABILITY",
+       "ability_key": "SOLARITE_SCARAB",
+       "text": "Once per Game. Resolve the SUMMON (Solarite Scarab) effect. Then, the Solarite Scarab may immediately perform a Move action."
+      },
+      "Phasing_Scarab": {
+       "phase": "MOVEMENT",
+       "mineral_cost": {
+        "1": 20
+       },
+       "type": "ACTIVE",
+       "cost": {
+        "PE": 0
+       },
+       "restriction": "Once per Game",
+       "display_name": "Phasing Scarab",
+       "upgrade_kind": "ABILITY",
+       "ability_key": "PHASING_SCARAB",
+       "text": "Once per Game. Resolve the SUMMON (Phasing Scarab) effect. Then, the Phasing Scarab may immediately perform a Move action."
+      },
+      "Shuttle": {
+       "phase": "MOVEMENT",
+       "mineral_cost": {
+        "1": 20
+       },
+       "type": "ACTIVE",
+       "cost": {
+        "PE": 0
+       },
+       "restriction": "Once per Game",
+       "display_name": "Shuttle",
+       "upgrade_kind": "ABILITY",
+       "text": "Once per Game. This ability can be used while this Unit is in Reserves. Set a Faction Indicator anywhere on the battlefield more than 10\" away from any Enemy model. At the End of the Round, the controlling player may Deploy this Unit base-to-base contact with this Faction Indicator. This Unit's Activation ends."
+      }
+     },
+     "unique": false
     }
    },
-   "summoned_units": {},
+   "summoned_units": {
+    "Scarab": {
+     "display_name": "Scarab",
+     "faction_tags": [
+      "Protoss"
+     ],
+     "combat_role": "DAMAGE DEALER",
+     "combat_tags": [
+      "Psionic",
+      "Ground"
+     ],
+     "base_mm": 50,
+     "card_version": "v1.10.26",
+     "stats": {
+      "shield": 1,
+      "speed": 3,
+      "speed_last_model": null,
+      "armour": "6+",
+      "evade": "3+",
+      "hp": 2,
+      "size": 1
+     },
+     "supply_profile": [
+      {
+       "models_min": 1,
+       "models_max": 1,
+       "supply": 0
+      }
+     ],
+     "purchasable": false,
+     "summoned_by": "Reaver",
+     "summoned_from": {
+      "unit": "Reaver",
+      "ability": "SCARAB",
+      "models_needed": 1
+     },
+     "abilities": {
+      "TIMED_LIFE": {
+       "type": "PASSIVE",
+       "phase": "ANY",
+       "text": "Remove this Unit at the End of the Round."
+      },
+      "NIMBLE": {
+       "type": "PASSIVE",
+       "phase": "ANY",
+       "text": "This unit is always eligible to use Evade Rolls againts Attacks or Special Abilities.",
+       "note": "Imprimé « againts » sur la carte."
+      },
+      "PROXIMITY_DETONATION": {
+       "type": "PASSIVE",
+       "phase": "ASSAULT",
+       "text": "When an Enemy Ground Unit ends its Activation Within 2\" of this Unit. This Unit immediately performs a Close Combat Attack against that Enemy Unit. Immediately after this Close Combat Attack is resolved, remove this Unit from the battlefield."
+      },
+      "EXPLOSIVE_CHARGE": {
+       "type": "PASSIVE",
+       "phase": "ASSAULT",
+       "text": "Immediately after this Unit completes a successful Charge, it performs a Close Combat Attack against one of the targets of that Charge. Immediately after this Close Combat Attack is resolved, remove this Unit from the battlefield."
+      }
+     },
+     "weapons": {
+      "SCARAB_DETONATION": {
+       "phase": "COMBAT",
+       "rng": "E",
+       "target": "Ground",
+       "roa": 12,
+       "hit": "2+",
+       "surge_type": null,
+       "s_dice": null,
+       "dmg": 1,
+       "keywords": [
+        "CRITICAL HIT (2)"
+       ]
+      }
+     },
+     "upgrades": {},
+     "unique": false
+    },
+    "Solarite_Scarab": {
+     "display_name": "Solarite Scarab",
+     "faction_tags": [
+      "Protoss"
+     ],
+     "combat_role": "DAMAGE DEALER",
+     "combat_tags": [
+      "Psionic",
+      "Ground"
+     ],
+     "base_mm": 50,
+     "card_version": "v1.10.26",
+     "stats": {
+      "shield": 1,
+      "speed": 5,
+      "speed_last_model": null,
+      "armour": "6+",
+      "evade": "3+",
+      "hp": 2,
+      "size": 1
+     },
+     "supply_profile": [
+      {
+       "models_min": 1,
+       "models_max": 1,
+       "supply": 0
+      }
+     ],
+     "purchasable": false,
+     "summoned_by": "Reaver",
+     "summoned_from": {
+      "unit": "Reaver",
+      "ability": "SOLARITE_SCARAB",
+      "models_needed": 1
+     },
+     "abilities": {
+      "TIMED_LIFE": {
+       "type": "PASSIVE",
+       "phase": "ANY",
+       "text": "Remove this Unit at the End of the Round."
+      },
+      "NIMBLE": {
+       "type": "PASSIVE",
+       "phase": "ANY",
+       "text": "This unit is always eligible to use Evade Rolls againts Attacks or Special Abilities.",
+       "note": "Imprimé « againts » sur la carte."
+      },
+      "PROXIMITY_DETONATION": {
+       "type": "PASSIVE",
+       "phase": "ASSAULT",
+       "text": "When an Enemy Ground Unit ends its Activation Within 2\" of this Unit. This Unit immediately performs a Close Combat Attack against that Enemy Unit. Immediately after this Close Combat Attack is resolved, remove this Unit from the battlefield."
+      },
+      "EXPLOSIVE_CHARGE": {
+       "type": "PASSIVE",
+       "phase": "ASSAULT",
+       "text": "Immediately after this Unit completes a successful Charge, it performs a Close Combat Attack against one of the targets of that Charge. Immediately after this Close Combat Attack is resolved, remove this Unit from the battlefield."
+      }
+     },
+     "weapons": {
+      "SOLARITE_BLAST": {
+       "phase": "COMBAT",
+       "rng": "E",
+       "target": "Ground",
+       "roa": 5,
+       "hit": "2+",
+       "surge_type": null,
+       "s_dice": null,
+       "dmg": 2,
+       "keywords": [
+        "CRITICAL HIT (2)",
+        "INSTANT"
+       ]
+      }
+     },
+     "upgrades": {},
+     "unique": false
+    },
+    "Phasing_Scarab": {
+     "display_name": "Phasing Scarab",
+     "faction_tags": [
+      "Protoss"
+     ],
+     "combat_role": "DAMAGE DEALER",
+     "combat_tags": [
+      "Psionic",
+      "Ground"
+     ],
+     "base_mm": 50,
+     "card_version": "v1.10.26",
+     "stats": {
+      "shield": 1,
+      "speed": 3,
+      "speed_last_model": null,
+      "armour": "6+",
+      "evade": "3+",
+      "hp": 2,
+      "size": 1
+     },
+     "supply_profile": [
+      {
+       "models_min": 1,
+       "models_max": 1,
+       "supply": 0
+      }
+     ],
+     "purchasable": false,
+     "summoned_by": "Reaver",
+     "summoned_from": {
+      "unit": "Reaver",
+      "ability": "PHASING_SCARAB",
+      "models_needed": 1
+     },
+     "abilities": {
+      "TIMED_LIFE": {
+       "type": "PASSIVE",
+       "phase": "ANY",
+       "text": "Remove this Unit at the End of the Round."
+      },
+      "NIMBLE": {
+       "type": "PASSIVE",
+       "phase": "ANY",
+       "text": "This unit is always eligible to use Evade Rolls againts Attacks or Special Abilities.",
+       "note": "Imprimé « againts » sur la carte."
+      },
+      "PROXIMITY_DETONATION": {
+       "type": "PASSIVE",
+       "phase": "ASSAULT",
+       "text": "When an Enemy Ground Unit ends its Activation Within 2\" of this Unit. This Unit immediately performs a Close Combat Attack against that Enemy Unit. Immediately after this Close Combat Attack is resolved, remove this Unit from the battlefield."
+      },
+      "EXPLOSIVE_CHARGE": {
+       "type": "PASSIVE",
+       "phase": "ASSAULT",
+       "text": "Immediately after this Unit completes a successful Charge, it performs a Close Combat Attack against one of the targets of that Charge. Immediately after this Close Combat Attack is resolved, remove this Unit from the battlefield."
+      }
+     },
+     "weapons": {
+      "PHASE_BLAST": {
+       "phase": "COMBAT",
+       "rng": "E",
+       "target": "Ground",
+       "roa": 6,
+       "hit": "2+",
+       "surge_type": "Armoured",
+       "s_dice": "D3",
+       "dmg": 1,
+       "keywords": [
+        "CRITICAL HIT (2)",
+        "PIERCE Armoured (2)"
+       ]
+      }
+     },
+     "upgrades": {},
+     "unique": false
+    }
+   },
    "summoned_structures": {
     "Pylon": {
      "faction_tags": [
@@ -8348,13 +9239,89 @@
       "ability": "PYLON_WARP_IN",
       "models_needed": 1
      }
+    },
+    "Taldarim_Pylon": {
+     "display_name": "Tal'darim Pylon",
+     "faction_tags": [
+      "Protoss",
+      "Tal'darim"
+     ],
+     "combat_role": "TACTICIAN",
+     "combat_tags": [
+      "Armoured",
+      "Ground"
+     ],
+     "base_mm": 80,
+     "card_version": "v1.10.26",
+     "stats": {
+      "shield": 2,
+      "speed": null,
+      "speed_last_model": null,
+      "armour": "5+",
+      "evade": "-",
+      "hp": 6,
+      "size": 3
+     },
+     "supply_profile": [
+      {
+       "models_min": 1,
+       "models_max": 1,
+       "supply": 0
+      }
+     ],
+     "purchasable": false,
+     "summoned_by": "PROXY_PYLON (Faction Card Tal'darim)",
+     "abilities": {
+      "BLOODSHARD_MONUMENT": {
+       "type": "PASSIVE",
+       "phase": "ANY",
+       "text": "When the Current Supply Value of a Unit Within 8\" is reduced. Return one non-Unique Exhausted Tactical Card to the Ready state."
+      },
+      "WARP_CONDUIT": {
+       "type": "PASSIVE",
+       "phase": "MOVEMENT",
+       "restriction": "Once per Round",
+       "text": "Once per Round, the controlling player may deploy a Ground Unit from Reserves using this Pylon base as the Entry Edge. This Unit's Activation ends."
+      },
+      "STRUCTURE": {
+       "type": "PASSIVE",
+       "phase": "ANY",
+       "text": "This Unit cannot be Activated in any Phase and cannot perform actions. Additionally, its Current Supply Value is treated as 0, and it can never Control or Contest Mission Markers, ignoring the standard Zero Supply Exception. This Unit cannot be a target of an ability, unless stated otherwise."
+      },
+      "OVERWATCH": {
+       "type": "REACTION",
+       "phase": "ASSAULT",
+       "cost": {
+        "PE": 1
+       },
+       "text": "When an Enemy Unit ends its Activation Within 8\". This Unit immediately performs a Ranged Attack against that Enemy Unit."
+      }
+     },
+     "weapons": {
+      "OVERCHARGED_PYLON": {
+       "phase": "ASSAULT",
+       "rng": 8,
+       "target": "All",
+       "roa": 3,
+       "hit": "3+",
+       "surge_type": null,
+       "s_dice": null,
+       "dmg": 1,
+       "keywords": [
+        "PIERCE Armoured (2)",
+        "PINPOINT"
+       ]
+      }
+     },
+     "upgrades": {},
+     "unique": true
     }
    }
   }
  },
  "model_families": {
-  "version": "1.2",
-  "last_updated": "2026-10-29",
+  "version": "1.3",
+  "last_updated": "2026-12-10",
   "default_rule": "Toute unité achetable absente de 'families' forme sa propre famille (une seule unité jouable).",
   "usage": "Mode PROXY : les compteurs de figurines des membres d'une famille s'additionnent en un pool commun. Mode STRICT : cette table est ignorée, chaque compteur n'alimente que sa propre unité.",
   "maintenance": "Toute modification de cette table incrémente 'version' et ajoute une entrée au 'changelog'. Les fichiers de collection exportés mémorisent la version de table utilisée ; le builder avertit si elle diffère.",
@@ -8373,6 +9340,11 @@
     "version": "1.2",
     "date": "2026-10-29",
     "notes": "Famille MARAUDER (Marauder, Spec Ops Marauder) ; Vileling ajouté à la famille ZERGLING."
+   },
+   {
+    "version": "1.3",
+    "date": "2026-12-10",
+    "notes": "Famille STALKER (Stalker, Slayer)."
    }
   ],
   "families": {
@@ -8434,6 +9406,14 @@
     "members": [
      "Marauder",
      "Spec_Ops_Marauder"
+    ]
+   },
+   "STALKER": {
+    "race": "PROTOSS",
+    "base_mm": 80,
+    "members": [
+     "Stalker",
+     "Slayer_Stalker"
     ]
    }
   }
