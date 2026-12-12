@@ -4926,8 +4926,14 @@ function readList(txt){
   if (j.type !== 'sctmg-list' || !DB.races[j.race]){ toast('Ce fichier n’est pas une liste exportée du builder (type « sctmg-list » attendu).'); return null; }
   return j;
 }
-function loadMine(txt){ const j = readList(txt); if (!j) return; const opp = S.opp.list, setup = S.setup, ou = S.opp.units; fresh(j, opp, setup); S.opp.units = ou; save(); render(); toast('Ta liste est chargée : ' + S.units.length + ' unité' + (S.units.length > 1 ? 's' : '') + ', ' + S.cards.length + ' carte' + (S.cards.length > 1 ? 's' : '') + '.'); }
-function loadOpp(txt){ const j = readList(txt); if (!j) return; S.opp = {list:j, race:j.race, units:mkUnits(j, 'o')}; save(); render(); toast('Liste adverse chargée : ' + S.opp.units.length + ' unité' + (S.opp.units.length > 1 ? 's' : '') + '.'); }
+/* v23 : avertir si la liste vient d'une autre version de la base (message affiché 6 s) */
+function verWarn(j){
+  if (!j || !j.database_version || j.database_version === DB.metadata.database_version) return;
+  const m = 'Liste créée avec la base v' + j.database_version + ', l’aide utilise la v' + DB.metadata.database_version + ' : coûts et règles selon la base actuelle, vérifie la liste dans le builder.';
+  setTimeout(() => { toast(m); const t = $('.toast'); if (t){ clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 6000); } }, 2100);
+}
+function loadMine(txt){ const j = readList(txt); if (!j) return; const opp = S.opp.list, setup = S.setup, ou = S.opp.units; fresh(j, opp, setup); S.opp.units = ou; save(); render(); toast('Ta liste est chargée : ' + S.units.length + ' unité' + (S.units.length > 1 ? 's' : '') + ', ' + S.cards.length + ' carte' + (S.cards.length > 1 ? 's' : '') + '.'); verWarn(j); }
+function loadOpp(txt){ const j = readList(txt); if (!j) return; S.opp = {list:j, race:j.race, units:mkUnits(j, 'o')}; save(); render(); toast('Liste adverse chargée : ' + S.opp.units.length + ' unité' + (S.opp.units.length > 1 ? 's' : '') + '.'); verWarn(j); }
 
 /* ================= événements ================= */
 document.addEventListener('click', e => {
