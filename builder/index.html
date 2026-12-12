@@ -563,6 +563,8 @@ let state=load();
 const openSheets=new Set();
 
 /* ---------- rules engine ---------- */
+/* v23 : pourcentage de gas du format choisi (et non plus celui du Standard) */
+function gasPctOf(){const E=DB.army_building_rules.engagement_scales,sc=E[state.scale]||E.Standard;return sc.gas_limit_percent!=null?sc.gas_limit_percent:E.Standard.gas_limit_percent;}
 function limitOf(){const sc=DB.army_building_rules.engagement_scales[state.scale];return typeof sc.mineral_limit==='number'?sc.mineral_limit:Math.max(2001,Math.round(+state.custom)||2001);}
 const poolKey=k=>state.mode==='proxy'&&famOf[k]?famOf[k]:k;
 const isFav=k=>!!(state.collection.favorites&&state.collection.favorites[k]);
@@ -578,7 +580,7 @@ function ownedPools(race){const R=DB.races[race],o={};Object.keys(R.units).forEa
 
 function compute(){
   const race=state.race,R=DB.races[race],L=state.lists[race],fk=state.faction[race],F=R.faction_cards[fk];
-  const lim=limitOf(),gasCap=Math.floor(lim*DB.army_building_rules.engagement_scales.Standard.gas_limit_percent/100);
+  const lim=limitOf(),gasCap=Math.floor(lim*gasPctOf()/100);
   const elig=tags=>tags.every(t=>F.faction_tags.includes(t));
   const issues=[];let min=0,gas=0,res=F.resource_generated||0,pool=0;const poolNotes=[];
   const avail={},used={};SLOTS.forEach(s=>{avail[s]=F.starting_army_slots[s]||0;used[s]=0;});
@@ -1132,7 +1134,9 @@ function generate(opts){
   scoreAll();
   /* v22 : pour les meilleures listes, cartes choisies par l'optimiseur (ressource vraiment utile + capacités utiles aux unités) */
   {out.sort((a,b)=>b.score-a.score);const n0=out.length;
-    out.slice(0,60).forEach(x=>{let S;try{S=coSearch({race,fk:x.fk,units:x.L.units,lim,priority:'bal',lockCreep:null,lockTac:[]});}catch(e){return;}
+    /* v23 : « Essayer toutes » : les 2 meilleures de chaque faction passent aussi par l'optimiseur */
+    const coL=out.slice(0,60);if(opts.allFac)facs.forEach(fk=>out.filter(x=>x.fk===fk).slice(0,2).forEach(x=>{if(!coL.includes(x))coL.push(x);}));
+    coL.forEach(x=>{let S;try{S=coSearch({race,fk:x.fk,units:x.L.units,lim,priority:'bal',lockCreep:null,lockTac:[]});}catch(e){return;}
       const b=S.res[0];if(!b||b.fk!==x.fk)return;const sig=coSig(b);if(sig===coSig({fk:x.fk,creep:x.L.creep||null,tactical:x.L.tactical}))return;
       const before=out.length;evalCand({fk:x.fk,L:{units:x.L.units,tactical:b.tactical.slice(),creep:b.creep},spent:x.spent,stl:x.stl});
       if(out.length>before)out[out.length-1].coOpt=true;});
@@ -1142,6 +1146,8 @@ function generate(opts){
   /* diversité : au moins 40 % d'unités différentes d'une liste à l'autre (puis 25 %, puis simple dédoublonnage) */
   const pick=[],us=new Set();const sig=x=>x.fk+'|'+x.L.units.map(e=>e.key+':'+e.comp).sort().join(',');
   const take=(x,th)=>{if(pick.length>=5||us.has(sig(x))||pick.some(p=>gDiff(p.L,x.L)<th))return false;us.add(sig(x));pick.push(x);return true;};
+  /* v23 : « Essayer toutes » : d'abord la meilleure liste de chaque Faction Card, puis les suivantes par score */
+  if(opts.allFac)facs.forEach(fk=>{for(const x of out)if(x.fk===fk&&take(x,0))break;});
   if(mix)GSTYLES.forEach(st=>{for(const x of out)if(x.stl===st&&take(x,0.4))break;});
   [0.4,0.25,0.01].forEach(th=>{for(const x of out){if(pick.length>=5)break;take(x,th);}});
   if(mix)pick.sort((a,b)=>GSTYLES.indexOf(a.stl)-GSTYLES.indexOf(b.stl));else pick.sort((a,b)=>b.score-a.score);
@@ -1328,7 +1334,9 @@ function importData(txt){
     state.race=d.race;const fk=R.faction_cards[d.faction]?d.faction:state.faction[d.race];
     if(DB.army_building_rules.engagement_scales[d.scale])state.scale=d.scale;if(d.mineral_limit)state.custom=d.mineral_limit;if(d.mission)state.mission={r1:d.mission.round1??null,inc:d.mission.per_round??null};
     addSlot(d.race,{units,tactical,creep:R.creep_cards[d.creep]?d.creep:null},d.name||'Liste importée',fk);state.view='list';openSheets.clear();render();
-    return skipped?['warn',`Liste importée. ${skipped} élément(s) ne correspondent plus à la base actuelle et ont été ignorés ou ajustés.`]:['ok','Liste importée.'];
+    /* v23 : liste venue d'une autre version de la base */
+    const ov=d.database_version&&d.database_version!==DB.metadata.database_version?` Elle a été créée avec la base v${d.database_version}, la base actuelle est la v${DB.metadata.database_version} : coûts et règles sont recalculés avec la base actuelle, vérifiez la liste.`:'';
+    return skipped?['warn',`Liste importée. ${skipped} élément(s) ne correspondent plus à la base actuelle et ont été ignorés ou ajustés.`+ov]:ov?['warn','Liste importée.'+ov]:['ok','Liste importée.'];
   }
   return ['err',"Fichier non reconnu : il doit venir de l'export Liste ou Collection de ce builder."];
 }
@@ -2160,7 +2168,7 @@ const curSlot=()=>(state.slots[state.race]||[]).find(x=>x.id===state.cur[state.r
 function uniqName(r,n){const names=new Set(state.slots[r].map(x=>x.name));if(!names.has(n))return n;let i=2;while(names.has(n+' '+i))i++;return n+' '+i;}
 function addSlot(r,data,name,fk){syncSlots();const id=++state.slotSeq;state.slots[r].push({id,name:uniqName(r,name),data,faction:fk||state.faction[r]});state.cur[r]=id;state.lists[r]=data;if(fk)state.faction[r]=fk;openSheets.clear();}
 function switchSlot(id){syncSlots();const s=state.slots[state.race].find(x=>x.id===id);if(!s)return;state.cur[state.race]=id;state.lists[state.race]=s.data;if(s.faction)state.faction[state.race]=s.faction;openSheets.clear();render();}
-function slotFile(r,s){const R=DB.races[r];return {type:'sctmg-list',race:r,name:s.name,faction:s.faction,creep:s.data.creep,tactical:(s.data.tactical||[]).slice(),units:(s.data.units||[]).map(e=>{const u=R.units[e.key];return u?{key:e.key,models:(u.composition_options[e.comp]||u.composition_options[0]).models,upgrades:e.up.slice()}:null;}).filter(Boolean)};}
+function slotFile(r,s){const R=DB.races[r];return {type:'sctmg-list',database_version:DB.metadata.database_version,race:r,name:s.name,faction:s.faction,creep:s.data.creep,tactical:(s.data.tactical||[]).slice(),units:(s.data.units||[]).map(e=>{const u=R.units[e.key];return u?{key:e.key,models:(u.composition_options[e.comp]||u.composition_options[0]).models,upgrades:e.up.slice()}:null;}).filter(Boolean)};}
 function listBar(){const r=state.race,sl=state.slots[r],cur=curSlot();
   return `<section class="listbar" aria-label="Mes listes"><label class="field"><span>Mes listes ${RLABEL[r]}</span><select data-act="slot-sel">${sl.map(s=>`<option value="${s.id}" ${s.id===cur.id?'selected':''}>${esc(s.name)} · ${(s.data.units||[]).length} unité${(s.data.units||[]).length>1?'s':''}</option>`).join('')}</select></label>
     <label class="field"><span>Nom de la liste</span><input type="text" data-act="slot-name" value="${esc(cur.name)}" maxlength="40"></label>
@@ -2623,7 +2631,7 @@ function coUseful(resList,X,reds,no2){const big=[];if(!no2)X.forEach(x=>x.costs.
 function coRed(card,X){const be=Object.values(card.abilities||{}).map(a=>a.builder_effect).find(b=>b&&b.kind==='cost_reduction');if(!be)return 0;
   return X.some(x=>(!be.target_slot||x.u.army_slot===be.target_slot)&&x.costs.length)?(be.amount||1):0;}
 /* recherche exhaustive des jeux de cartes valides pour ces unités */
-function coSearch(o){const R=DB.races[o.race],lim=o.lim,gasCap=Math.floor(lim*DB.army_building_rules.engagement_scales.Standard.gas_limit_percent/100);
+function coSearch(o){const R=DB.races[o.race],lim=o.lim,gasCap=Math.floor(lim*(typeof gasPctOf==='function'?gasPctOf():DB.army_building_rules.engagement_scales.Standard.gas_limit_percent)/100);
   const X=coUnits(R,o.units),need={};X.forEach(x=>need[x.u.army_slot]=(need[x.u.army_slot]||0)+x.c.supply_value);
   const facs=o.allFac?Object.keys(R.faction_cards).filter(fk=>X.every(x=>(x.u.faction_tags||[]).every(t=>R.faction_cards[fk].faction_tags.includes(t)))):[o.fk];
   if(!facs.includes(o.fk)&&X.every(x=>(x.u.faction_tags||[]).every(t=>R.faction_cards[o.fk].faction_tags.includes(t))))facs.unshift(o.fk);
