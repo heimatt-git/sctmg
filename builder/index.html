@@ -2282,7 +2282,20 @@ const CARD_CSS=`
 .rcard.land .lleft{border-right:0.81px solid #d6dde5;display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .rcard.land .ras{display:block;column-count:2;column-gap:9px;column-fill:auto;padding:5px 7px}
 .rcard.land .ras>*{break-inside:avoid;margin-bottom:3.5px}
+.rcard.land.dense .ras>*{break-inside:auto}
+.rcard.land .ra .rah{break-after:avoid;page-break-after:avoid}
+.rcard.land.dense .hk{text-underline-offset:0.6px;text-decoration-thickness:0.8px}
+.rcard.land.wide .ra p{font-size:5.30px;line-height:1.18}.rcard.land.wide .ra b{font-size:6.40px}.rcard.land.wide .ras{padding:4px 6px}.rcard.land.wide .ras>*{margin-bottom:2.5px}
 .rcard.land .rkb{border-top:0.81px solid #d6dde5;background:#f1f4f7;padding:3px 7px;font-size:6.60px;line-height:1.3;color:#141c25}
+.rcard.land .ra .rah{row-gap:1.5px;align-items:center;line-height:1.4}
+.rcard.land .ra .rah span.hty{display:inline-block;line-height:1.4;vertical-align:baseline;border-radius:2.6px;padding:0 3.5px;color:#fff;font-weight:700;text-transform:uppercase;letter-spacing:.04em;font-size:.92em;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.rcard.land .ra .rah span.hty.pa{background:#6b7785}.rcard.land .ra .rah span.hty.ac{background:#1f6fb5}.rcard.land .ra .rah span.hty.re{background:#b35a12}
+.rcard.land .ra .rah span.hph{font-weight:700}.rcard.land .ra .rah span.hph.an{color:#5b6673}.rcard.land .ra .rah span.hph.mv{color:#2e7d4f}.rcard.land .ra .rah span.hph.as{color:#b3261e}.rcard.land .ra .rah span.hph.cb{color:#6a2c86}
+.rcard.land .ra .rah span.hco{font-weight:700;color:#141c25}
+.rcard.land .hk{font-weight:700;color:#141c25;text-decoration:underline dotted var(--rc);text-decoration-thickness:1px;text-underline-offset:1.5px}
+.rcard.land .hv{font-weight:700}.rcard.land .htr{font-style:italic;color:#3d4a57}
+.rcard.land .hen{background:#fbd9d6;font-weight:700;border-radius:2px;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.rcard.land .ham{background:#d3efdc;font-weight:700;border-radius:2px;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .rcard.land .rkb b{color:var(--rc);font-weight:700;text-transform:uppercase;letter-spacing:.05em;font-size:6.05px;margin-right:4px}
 `;
 const PHFR={ASSAULT:'Assaut',COMBAT:'Combat',MOVEMENT:'Mouvement',ANY:'Toute phase'};
@@ -2293,7 +2306,7 @@ function shadowBox(extra){const h=document.createElement('div');h.style.cssText=
 const PREV_CSS='.cardsheet{zoom:.75;margin:0 auto 10px;box-shadow:0 1px 4px rgb(0 0 0 / .2)}@media (max-width:600px){.cardsheet{zoom:.5}}';
 function cardAb(k,a,isUp){const meta=[TYFR[a.type]||cap(a.type||''),PHFR[a.phase]||cap(a.phase||'')];if(a.restriction)meta.push(a.restriction);if(a.cost)meta.push(costTxt(a.cost));
   let opt='';if(a.options)opt=a.options.map(o=>`<br>• ${esc(costTxt(o.cost))} : ${esc(frB(o.effect)||o.effect||'')}`).join('');
-  return `<div class="ra"><div class="rah"><b>${esc(abName(k,a))}</b>${isUp?'<span class="rup">upgrade</span>':''}<span>${esc(meta.filter(Boolean).join(' · '))}</span></div><p>${esc(frB(a.text)||a.text||'')}${opt}</p></div>`;}
+  return `<div class="ra" data-ph="${esc(a.phase||'')}"><div class="rah"><b>${esc(abName(k,a))}</b>${isUp?'<span class="rup">upgrade</span>':''}<span>${esc(meta.filter(Boolean).join(' · '))}</span></div><p>${esc(frB(a.text)||a.text||'')}${opt}</p></div>`;}
 /* une "spec" de carte : en-tête, stats, armes, liste de capacités (HTML), pied */
 function cardSpecs(){const c=compute(),{R,L,F,race}=c;const acc=FICHE_ACC[race];const out=[];
   const statsOf=u=>fStats(u).map(([l,v])=>[({Vitesse:'Speed',Size:'Taille',Shield:'Bouclier'})[l]||l,v]);
@@ -2312,12 +2325,33 @@ function cardFmt(){return state.cardFmt==='land'?'land':'poker';}
 /* v23 : mots-clés de la carte (armes et textes), dans l'ordre d'apparition, sans doublon */
 function cardKws(s,abs){const raw=(s.weapons+' '+abs.join(' ')).replace(/<[^>]+>/g,' ').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
   const out=[],seen=new Set();(raw.match(KW_RE)||[]).forEach(m=>{m=m.replace(/\s+/g,' ').trim();if(!/^[A-Z][A-Z\-]+/.test(m))return;const b=m.match(/^[A-Z][A-Z \-]*[A-Z]/);if(!b||!KW_BASES.some(([x])=>b[0].startsWith(x)))return;if(!seen.has(m)){seen.add(m);out.push(m);}});return out.filter(m=>!out.some(o=>o!==m&&o.startsWith(m+' ')));}
+/* v23 : 140 × 100, lecture rapide sans changer le texte : type en pastille, phase en couleur (comme l'aide), coût en gras,
+   mots-clés soulignés, ami / ennemi surlignés, distances en gras, déclencheur en italique ; capacités triées par phase */
+const HL_TY={Passive:'pa',Active:'ac','Réaction':'re'},HL_PH={'Toute phase':'an',Mouvement:'mv',Assaut:'as',Combat:'cb'};
+function hlText(txt){const marks=[];const add=(re,cls,ok)=>{re.lastIndex=0;let m;while((m=re.exec(txt))){if(!m[0]){re.lastIndex++;continue;}if(ok&&!ok(m[0]))continue;marks.push([m.index,m.index+m[0].length,cls]);}};
+  add(/\b(?:unités?|figurines?|cibles?|modèles?)\s(?:\S+\s)?ennemie?s?\b|\bennemie?s?\b/g,'hen');
+  add(/\b(?:unités?|figurines?|modèles?)\s(?:\S+\s)?amie?s?\b|\bamie?s?\b/g,'ham');
+  add(new RegExp(KW_RE.source,'g'),'hk',m=>/^[A-Z][A-Z\-]+/.test(m));
+  add(/\d+(?:[.,]\d+)?\s?["”]|\bD\d+\b|\bSize \d+(?: ou \d+)?|\b\d+\+/g,'hv');
+  const keep=[];marks.sort((a,b)=>(b[1]-b[0])-(a[1]-a[0])).forEach(m=>{if(!keep.some(k=>m[0]<k[1]&&k[0]<m[1]))keep.push(m);});keep.sort((a,b)=>a[0]-b[0]);
+  const seg=(a,z)=>{let h='',q=a;keep.filter(k=>k[0]>=a&&k[1]<=z).forEach(k=>{h+=esc(txt.slice(q,k[0]))+`<span class="${k[2]}">${esc(txt.slice(k[0],k[1]))}</span>`;q=k[1];});return h+esc(txt.slice(q,z));};
+  const tr=txt.match(/^(?:Quand|Juste avant|Juste après|Tant que|Tant qu’|Tant qu'|À utiliser quand|À utiliser avant|Pendant|Si|Lorsque)\b[^,.]*,/);
+  if(tr&&!keep.some(k=>k[0]<tr[0].length&&tr[0].length<k[1]))return `<span class="htr">${seg(0,tr[0].length)}</span>`+seg(tr[0].length,txt.length);
+  return seg(0,txt.length);}
+function hlAb(html){const t=document.createElement('template');t.innerHTML=html;const ra=t.content.firstElementChild;if(!ra)return html;
+  const sp=ra.querySelector('.rah span:not(.rup)');
+  if(sp)sp.innerHTML=sp.textContent.split(' · ').map(x=>HL_TY[x]?`<span class="hty ${HL_TY[x]}">${esc(x)}</span>`:HL_PH[x]?`<span class="hph ${HL_PH[x]}">${esc(x)}</span>`:/^\d+ (CP|PE|BM)( \+ \d+ (CP|PE|BM))*$/.test(x)?`<span class="hco">${esc(x)}</span>`:esc(x)).join(' · ');
+  ra.querySelectorAll('p').forEach(p=>{[...p.childNodes].forEach(n=>{if(n.nodeType!==3||!n.textContent.trim())return;const lead=n.textContent.match(/^\s*/)[0],tail=n.textContent.match(/\s*$/)[0];
+    const box=document.createElement('span');box.innerHTML=esc(lead)+n.textContent.trim().split(/(?<=[.!?])\s+/).map(hlText).join(' ')+esc(tail);n.replaceWith(...box.childNodes);});});
+  return ra.outerHTML;}
+function landAbs(abs){const o={ANY:0,'':0,MOVEMENT:1,ASSAULT:2,COMBAT:3};const ph=h=>{const m=h.match(/data-ph="([A-Z]*)"/);return m&&o[m[1]]!=null?o[m[1]]:0;};
+  return abs.map((h,i)=>[ph(h),i,h]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>hlAb(x[2]));}
 function cardHTML(s,abs,cont,dense,land){
   const head=`<div class="rh"><div><div class="rn">${esc(s.name)}${cont?' <span style="font-weight:400;font-size:.7em">(suite)</span>':''}</div><div class="rsub">${esc(s.tags)}</div></div><div class="rrt">${s.role?`<span class="rrole">${esc(s.role)}</span>`:''}<span class="rsup">${esc(s.right)}</span></div></div>`;
   const stats=`<div class="rs">${s.stats.map(([l,v])=>`<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>`;
   const foot=`<div class="rf"><span>${esc(s.foot[0])}</span><span>${esc(s.foot[1]||'')}</span></div>`;
   if(land){const kw=cardKws(s,abs);
-    return `<div class="rcard land${dense==='cmp'?' cmp':dense?' dense':''}" style="--rc:${s.acc}">${head}<div class="lbody"><div class="lleft">${cont?'':stats+s.weapons}</div><div class="ras">${abs.join('')}</div></div>${kw.length?`<div class="rkb"><b>Mots-clés</b>${esc(kw.join(' · '))}</div>`:''}${foot}</div>`;}
+    return `<div class="rcard land${dense==='cmp'?' cmp':dense==='wide'?' dense wide':dense?' dense':''}" style="--rc:${s.acc}">${head}<div class="lbody"><div class="lleft">${cont?'':stats+s.weapons}</div><div class="ras">${abs.join('')}</div></div>${kw.length?`<div class="rkb"><b>Mots-clés</b>${esc(kw.join(' · '))}</div>`:''}${foot}</div>`;}
   return `<div class="rcard${dense?' dense':''}" style="--rc:${s.acc}">${head}
   ${cont?'':stats+s.weapons}
   <div class="ras">${abs.join('')}</div>${foot}</div>`;}
@@ -2325,11 +2359,13 @@ function cardHTML(s,abs,cont,dense,land){
 function cardList(){const land=cardFmt()==='land';const [host,root]=shadowBox();host.style.cssText='all:initial;display:block;position:fixed;left:-10000px;top:0';document.body.appendChild(host);const box=document.createElement('div');box.className='cardsheet'+(land?' land':'');root.appendChild(box);
   const over=h=>{box.innerHTML=h;const a=box.querySelector('.ras'),l=box.querySelector('.lleft');return a.scrollHeight>a.clientHeight+1||a.scrollWidth>a.clientWidth+1||!!(l&&(l.scrollHeight>l.clientHeight+1||l.scrollWidth>l.clientWidth+1));};
   const res=[];
-  cardSpecs().forEach(s=>{let abs=s.abs.slice(),cont=false,guard=0;
+  cardSpecs().forEach(s=>{let abs=land?landAbs(s.abs):s.abs.slice(),cont=false,guard=0;
     while(guard++<8){if(!over(cardHTML(s,abs,cont,false,land))){res.push(cardHTML(s,abs,cont,false,land));break;}
       /* v23 : en 140 × 100, texte +15 % d'abord, puis taille normale, puis serré */
       if(land&&!over(cardHTML(s,abs,cont,'cmp',land))){res.push(cardHTML(s,abs,cont,'cmp',land));break;}
       if(!over(cardHTML(s,abs,cont,true,land))){res.push(cardHTML(s,abs,cont,true,land));break;}
+      /* v23 : en 140 × 100, dernier essai avant une carte « suite » : texte un peu plus serré */
+      if(land&&!over(cardHTML(s,abs,cont,'wide',land))){res.push(cardHTML(s,abs,cont,'wide',land));break;}
       let n=abs.length;const lo=cont?1:0;while(n>lo&&over(cardHTML(s,abs.slice(0,n),cont,true,land)))n--;
       res.push(cardHTML(s,abs.slice(0,n),cont,true,land));if(n>=abs.length)break;abs=abs.slice(n);cont=true;}});
   host.remove();return res;}
