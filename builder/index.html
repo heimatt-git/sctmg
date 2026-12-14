@@ -471,10 +471,11 @@ button.group-h[aria-expanded="false"]>span:first-child::before{content:"▸ "}
     <div class="radio" role="radiogroup" aria-label="Contenu">
       <label><input type="radio" name="fmode" id="fmode-sum" value="sum" checked><span><b>Résumé</b>Pour partager : faction, budget, cartes, unités et upgrades.</span></label>
       <label><input type="radio" name="fmode" id="fmode-det" value="detail"><span><b>Aide de jeu</b>Le résumé plus les stats, armes et capacités de chaque unité et carte.</span></label>
-      <label><input type="radio" name="fmode" id="fmode-cards" value="cards"><span><b>Cartes de référence</b>Une carte 63 × 88 mm par unité, avec tes upgrades. 9 par page A4, à découper.</span></label>
+      <label><input type="radio" name="fmode" id="fmode-cards" value="cards"><span><b>Cartes de référence</b>Une carte par unité, avec tes upgrades, à découper : 63 × 88 mm (9 par page A4) ou 140 × 100 mm paysage (4 par page).</span></label>
       <label><input type="radio" name="fmode" id="fmode-activ" value="activ"><span><b>Fiche d’activation</b>Pour jouer : par unité et par phase, ce qu’elle peut faire, cartes comprises. A4 paysage, 1 à 2 pages.</span></label>
     </div>
     <label class="up" style="margin-top:4px" id="fopt-plan-l"><input type="checkbox" id="fopt-plan">Ajouter le plan de jeu (pages en plus)</label>
+    <div class="fopts" id="fov-cfmt" hidden><label class="up"><input type="radio" name="cfmt" value="poker" id="cfmt-poker">63 × 88 mm · 9 par page A4</label><label class="up"><input type="radio" name="cfmt" value="land" id="cfmt-land">140 × 100 mm paysage · 4 par page A4, mots-clés en pied de carte</label></div>
     <span class="tags" id="fov-cinfo" hidden></span>
     <div class="fopts" id="fov-opts" hidden>
       <label class="up"><input type="checkbox" id="fopt-cards" checked>Capacités des cartes en format compact (2 colonnes)</label>
@@ -1396,8 +1397,9 @@ function buildPdf(canvases){const enc=new TextEncoder();const parts=[];let off=0
   canvases.forEach((cv,i)=>{kids.push(`${3+i*3} 0 R`);});
   obj(1,['<< /Type /Catalog /Pages 2 0 R >>']);obj(2,[`<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${n} >>`]);
   canvases.forEach((cv,i)=>{const p=3+i*3,c=p+1,im=p+2;const jpg=b64bytes(cv.toDataURL('image/jpeg',0.92));
-    const w=PW,h=Math.min(PH,cv.height*PW/cv.width);const cs=`q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} 0 ${(PH-h).toFixed(2)} cm /Im0 Do Q`;
-    obj(p,[`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 ${im} 0 R >> >> /Contents ${c} 0 R >>`]);
+    const ls=cv.width>cv.height,pw=ls?PH:PW,ph=ls?PW:PH;/* v23 : page paysage pour les cartes 140 × 100 */
+    const w=pw,h=Math.min(ph,cv.height*pw/cv.width);const cs=`q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} 0 ${(ph-h).toFixed(2)} cm /Im0 Do Q`;
+    obj(p,[`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 ${im} 0 R >> >> /Contents ${c} 0 R >>`]);
     obj(c,[`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`]);
     obj(im,[`<< /Type /XObject /Subtype /Image /Width ${cv.width} /Height ${cv.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`,jpg,'\nendstream']);});
   const total=3+n*3;const xref=off;let x=`xref\n0 ${total}\n0000000000 65535 f \n`;for(let i=1;i<total;i++)x+=String(offs[i]).padStart(10,'0')+' 00000 n \n';
@@ -2261,6 +2263,27 @@ const CARD_CSS=`
 .rcard .ra p{margin:0.97px 0 0;font-size:6.40px;line-height:1.25}
 .rcard.dense .ra p{font-size:5.71px;line-height:1.2}.rcard.dense .ra b{font-size:6.74px}.rcard.dense .ras{gap:1.94px}
 .rcard .rf{display:flex;justify-content:space-between;font-size:5.26px;color:#8a96a3;padding:2.59px 6.48px;border-top:0.81px solid #eef1f4;text-transform:uppercase;letter-spacing:.05em}
+
+.cardsheet.land .cgrid{grid-template-columns:repeat(2,453.30px);grid-auto-rows:323.80px;gap:3.89px}
+.cardsheet.land{padding-top:13px}
+.cardsheet.land .cfoot{margin-top:3px}
+.rcard.land{width:453.30px;height:323.80px}
+.rcard.land .rn{font-size:13.80px}.rcard.land .rsub{font-size:7.36px}.rcard.land .rrole{font-size:7.10px}.rcard.land .rsup{font-size:7.62px}
+.rcard.land .rs b{font-size:11.17px}.rcard.land .rs span{font-size:6.30px}
+.rcard.land table.rw{font-size:7.22px}.rcard.land table.rw th{font-size:6.05px}
+.rcard.land .ra b{font-size:8.41px}.rcard.land .ra .rah span{font-size:6.57px}.rcard.land .ra .rah span.rup{font-size:6.05px}.rcard.land .ra p{font-size:7.36px}
+.rcard.land:is(.cmp,.dense) .rn{font-size:12.00px}.rcard.land:is(.cmp,.dense) .rsub{font-size:6.40px}.rcard.land:is(.cmp,.dense) .rrole{font-size:6.17px}.rcard.land:is(.cmp,.dense) .rsup{font-size:6.63px}
+.rcard.land:is(.cmp,.dense) .rs b{font-size:9.71px}.rcard.land:is(.cmp,.dense) .rs span{font-size:5.48px}.rcard.land:is(.cmp,.dense) table.rw{font-size:6.28px}.rcard.land:is(.cmp,.dense) table.rw th{font-size:5.26px}
+.rcard.land:is(.cmp,.dense) .ra b{font-size:7.31px}.rcard.land:is(.cmp,.dense) .ra .rah span{font-size:5.71px}.rcard.land:is(.cmp,.dense) .ra .rah span.rup{font-size:5.26px}.rcard.land:is(.cmp,.dense) .ra p{font-size:6.40px}
+.rcard.land:is(.cmp,.dense) .rf{font-size:5.26px}.rcard.land:is(.cmp,.dense) .rkb{font-size:5.90px}.rcard.land:is(.cmp,.dense) .rkb b{font-size:5.26px}
+.rcard.land.dense .ra p{font-size:5.71px}.rcard.land.dense .ra b{font-size:6.74px}
+.rcard.land .rf{font-size:6.05px}
+.rcard.land .lbody{flex:1;display:grid;grid-template-columns:41% 59%;min-height:0}
+.rcard.land .lleft{border-right:0.81px solid #d6dde5;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.rcard.land .ras{display:block;column-count:2;column-gap:9px;column-fill:auto;padding:5px 7px}
+.rcard.land .ras>*{break-inside:avoid;margin-bottom:3.5px}
+.rcard.land .rkb{border-top:0.81px solid #d6dde5;background:#f1f4f7;padding:3px 7px;font-size:6.60px;line-height:1.3;color:#141c25}
+.rcard.land .rkb b{color:var(--rc);font-weight:700;text-transform:uppercase;letter-spacing:.05em;font-size:6.05px;margin-right:4px}
 `;
 const PHFR={ASSAULT:'Assaut',COMBAT:'Combat',MOVEMENT:'Mouvement',ANY:'Toute phase'};
 const TYFR={PASSIVE:'Passive',ACTIVE:'Active',REACTION:'Réaction'};
@@ -2284,27 +2307,41 @@ function cardSpecs(){const c=compute(),{R,L,F,race}=c;const acc=FICHE_ACC[race];
   activeSummons(race,c.fk,L).forEach(x=>{const u=x.s;
     out.push({acc,name:nm(x.k,u),tags:(u.combat_tags||[]).join(', '),role:u.combat_role||'',right:'Invocation',stats:statsOf(u),weapons:wHTML(u,{up:[]}),abs:Object.entries(u.abilities||{}).filter(([k])=>k!=='STRUCTURE').map(([k,a])=>cardAb(k,a)),foot:['Invocation',srcTxt(race,x)]});});
   return out;}
-function cardHTML(s,abs,cont,dense){
-  return `<div class="rcard${dense?' dense':''}" style="--rc:${s.acc}"><div class="rh"><div><div class="rn">${esc(s.name)}${cont?' <span style="font-weight:400;font-size:.7em">(suite)</span>':''}</div><div class="rsub">${esc(s.tags)}</div></div><div class="rrt">${s.role?`<span class="rrole">${esc(s.role)}</span>`:''}<span class="rsup">${esc(s.right)}</span></div></div>
-  ${cont?'':`<div class="rs">${s.stats.map(([l,v])=>`<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>${s.weapons}`}
-  <div class="ras">${abs.join('')}</div><div class="rf"><span>${esc(s.foot[0])}</span><span>${esc(s.foot[1]||'')}</span></div></div>`;}
+/* v23 : format des cartes, 63 × 88 (poker) ou 140 × 100 paysage (land) */
+function cardFmt(){return state.cardFmt==='land'?'land':'poker';}
+/* v23 : mots-clés de la carte (armes et textes), dans l'ordre d'apparition, sans doublon */
+function cardKws(s,abs){const raw=(s.weapons+' '+abs.join(' ')).replace(/<[^>]+>/g,' ').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
+  const out=[],seen=new Set();(raw.match(KW_RE)||[]).forEach(m=>{m=m.replace(/\s+/g,' ').trim();if(!/^[A-Z][A-Z\-]+/.test(m))return;const b=m.match(/^[A-Z][A-Z \-]*[A-Z]/);if(!b||!KW_BASES.some(([x])=>b[0].startsWith(x)))return;if(!seen.has(m)){seen.add(m);out.push(m);}});return out.filter(m=>!out.some(o=>o!==m&&o.startsWith(m+' ')));}
+function cardHTML(s,abs,cont,dense,land){
+  const head=`<div class="rh"><div><div class="rn">${esc(s.name)}${cont?' <span style="font-weight:400;font-size:.7em">(suite)</span>':''}</div><div class="rsub">${esc(s.tags)}</div></div><div class="rrt">${s.role?`<span class="rrole">${esc(s.role)}</span>`:''}<span class="rsup">${esc(s.right)}</span></div></div>`;
+  const stats=`<div class="rs">${s.stats.map(([l,v])=>`<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>`;
+  const foot=`<div class="rf"><span>${esc(s.foot[0])}</span><span>${esc(s.foot[1]||'')}</span></div>`;
+  if(land){const kw=cardKws(s,abs);
+    return `<div class="rcard land${dense==='cmp'?' cmp':dense?' dense':''}" style="--rc:${s.acc}">${head}<div class="lbody"><div class="lleft">${cont?'':stats+s.weapons}</div><div class="ras">${abs.join('')}</div></div>${kw.length?`<div class="rkb"><b>Mots-clés</b>${esc(kw.join(' · '))}</div>`:''}${foot}</div>`;}
+  return `<div class="rcard${dense?' dense':''}" style="--rc:${s.acc}">${head}
+  ${cont?'':stats+s.weapons}
+  <div class="ras">${abs.join('')}</div>${foot}</div>`;}
 /* mesure réelle : texte plus serré si besoin, sinon les capacités en trop passent sur une carte « (suite) » */
-function cardList(){const [host,root]=shadowBox();host.style.cssText='all:initial;display:block;position:fixed;left:-10000px;top:0';document.body.appendChild(host);const box=document.createElement('div');box.className='cardsheet';root.appendChild(box);
-  const over=h=>{box.innerHTML=h;const a=box.querySelector('.ras');return a.scrollHeight>a.clientHeight+1;};
+function cardList(){const land=cardFmt()==='land';const [host,root]=shadowBox();host.style.cssText='all:initial;display:block;position:fixed;left:-10000px;top:0';document.body.appendChild(host);const box=document.createElement('div');box.className='cardsheet'+(land?' land':'');root.appendChild(box);
+  const over=h=>{box.innerHTML=h;const a=box.querySelector('.ras'),l=box.querySelector('.lleft');return a.scrollHeight>a.clientHeight+1||a.scrollWidth>a.clientWidth+1||!!(l&&(l.scrollHeight>l.clientHeight+1||l.scrollWidth>l.clientWidth+1));};
   const res=[];
   cardSpecs().forEach(s=>{let abs=s.abs.slice(),cont=false,guard=0;
-    while(guard++<8){if(!over(cardHTML(s,abs,cont,false))){res.push(cardHTML(s,abs,cont,false));break;}
-      if(!over(cardHTML(s,abs,cont,true))){res.push(cardHTML(s,abs,cont,true));break;}
-      let n=abs.length;const lo=cont?1:0;while(n>lo&&over(cardHTML(s,abs.slice(0,n),cont,true)))n--;
-      res.push(cardHTML(s,abs.slice(0,n),cont,true));if(n>=abs.length)break;abs=abs.slice(n);cont=true;}});
+    while(guard++<8){if(!over(cardHTML(s,abs,cont,false,land))){res.push(cardHTML(s,abs,cont,false,land));break;}
+      /* v23 : en 140 × 100, texte +15 % d'abord, puis taille normale, puis serré */
+      if(land&&!over(cardHTML(s,abs,cont,'cmp',land))){res.push(cardHTML(s,abs,cont,'cmp',land));break;}
+      if(!over(cardHTML(s,abs,cont,true,land))){res.push(cardHTML(s,abs,cont,true,land));break;}
+      let n=abs.length;const lo=cont?1:0;while(n>lo&&over(cardHTML(s,abs.slice(0,n),cont,true,land)))n--;
+      res.push(cardHTML(s,abs.slice(0,n),cont,true,land));if(n>=abs.length)break;abs=abs.slice(n);cont=true;}});
   host.remove();return res;}
-function cardPages(){const cards=cardList();const pages=[];for(let i=0;i<cards.length;i+=9)pages.push(cards.slice(i,i+9));return pages;}
-function cardSheet(pg,i,n){const d=document.createElement('div');d.className='cardsheet';d.style.width='680px';d.style.height='962px';
-  d.innerHTML=`<div class="cgrid">${pg.join('')}</div><div class="cfoot">StarCraft TMG · cartes de référence · ${esc(RLABEL[state.race])}${n>1?` · page ${i+1}/${n}`:''} · à découper</div>`;return d;}
+function cardPages(){const cards=cardList(),per=cardFmt()==='land'?4:9;const pages=[];for(let i=0;i<cards.length;i+=per)pages.push(cards.slice(i,i+per));return pages;}
+function cardSheet(pg,i,n){const land=cardFmt()==='land';const d=document.createElement('div');d.className='cardsheet'+(land?' land':'');d.style.width=land?'962px':'680px';d.style.height=land?'680px':'962px';
+  d.innerHTML=`<div class="cgrid">${pg.join('')}</div><div class="cfoot">StarCraft TMG · cartes de référence${land?' 140 × 100 mm':''} · ${esc(RLABEL[state.race])}${n>1?` · page ${i+1}/${n}`:''} · à découper</div>`;return d;}
 function renderCardsPreview(){const pv=document.getElementById('fov-prev');pv.innerHTML='';const pages=cardPages();const [ph,pr]=shadowBox(PREV_CSS);pv.appendChild(ph);
   if(!pages.length){pv.innerHTML='<p style="padding:20px;text-align:center">Ajoute des unités à ta liste pour obtenir leurs cartes.</p>';}
   pages.forEach((pg,i)=>pr.appendChild(cardSheet(pg,i,pages.length)));
-  const nc=pages.reduce((s,p)=>s+p.length,0);document.getElementById('fov-cinfo').textContent=nc?`${nc} carte${nc>1?'s':''} · ${pages.length} page${pages.length>1?'s':''} A4. Imprime à 100 % (taille réelle) pour obtenir 63 × 88 mm.`:'';}
+  const nc=pages.reduce((s,p)=>s+p.length,0);document.getElementById('fov-cinfo').textContent=nc?`${nc} carte${nc>1?'s':''} · ${pages.length} page${pages.length>1?'s':''} ${cardFmt()==='land'?'A4 paysage. Imprime à 100 % (taille réelle) pour obtenir 140 × 100 mm.':'A4. Imprime à 100 % (taille réelle) pour obtenir 63 × 88 mm.'}`:'';
+  document.querySelectorAll('input[name="cfmt"]').forEach(r=>{r.checked=r.value===cardFmt();});}
+document.addEventListener('change',ev=>{const t=ev.target;if(!t||t.name!=='cfmt')return;state.cardFmt=t.value==='land'?'land':'poker';save();renderFichePreview();});
 async function exportCards(kind){const pages=cardPages();if(!pages.length)throw {code:'empty'};const base=`cartes-${state.race.toLowerCase()}`;
   const cvs=[];for(let i=0;i<pages.length;i++){cvs.push(await domToCanvas(cardSheet(pages[i],i,pages.length)));}
   if(kind==='png'){const W=cvs[0].width,H=cvs.reduce((s,c)=>s+c.height,0);const all=document.createElement('canvas');all.width=W;all.height=H;const cx=all.getContext('2d');let y=0;cvs.forEach(c=>{cx.drawImage(c,0,y);y+=c.height;});
@@ -2363,7 +2400,7 @@ function isoBox(css,fixed){const h=document.createElement('div');h.style.cssText
 let FH=null;
 function ficheHost(){if(!FH||!FH[0].isConnected){FH=isoBox('',true);document.body.appendChild(FH[0]);}return FH[1];}
 function renderFichePreview(){const mode=document.querySelector('input[name="fmode"]:checked').value;const o=ficheOpts();document.getElementById('fov-opts').hidden=mode!=='detail';
-  document.getElementById('fopt-plan-l').hidden=mode==='cards';document.getElementById('fov-cinfo').hidden=mode!=='cards';
+  document.getElementById('fopt-plan-l').hidden=mode==='cards';document.getElementById('fov-cinfo').hidden=mode!=='cards';document.getElementById('fov-cfmt').hidden=mode!=='cards';
   const msg=document.getElementById('fov-msg');msg.textContent='';msg.className='msg';
   if(mode==='cards'){renderCardsPreview();fitPrev();return;}
   const {blocks,acc}=ficheBlocks(mode,o);const pv=document.getElementById('fov-prev');pv.innerHTML='';
@@ -2372,12 +2409,12 @@ function renderFichePreview(){const mode=document.querySelector('input[name="fmo
   fitPrev();}
 /* aperçu ajusté à la largeur disponible (téléphone) */
 function fitPrev(){const pv=document.getElementById('fov-prev');if(!pv||document.getElementById('fov').hidden)return;const cs=getComputedStyle(pv);
-  const w=pv.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-2;const z=Math.max(.3,Math.min(.75,w/680));
-  pv.querySelectorAll('*').forEach(h=>{if(h.shadowRoot)h.shadowRoot.querySelectorAll('.fiche,.cardsheet').forEach(e=>{e.style.zoom=z;});});}
+  const w=pv.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-2;const z=Math.max(.3,Math.min(.75,w/680)),zl=Math.max(.25,Math.min(.75,w/962));
+  pv.querySelectorAll('*').forEach(h=>{if(h.shadowRoot)h.shadowRoot.querySelectorAll('.fiche,.cardsheet').forEach(e=>{e.style.zoom=e.classList.contains('land')?zl:z;});});}
 window.addEventListener('resize',()=>{try{fitPrev();}catch(e){}});
 function printFiche(){const mode=document.querySelector('input[name="fmode"]:checked').value;const [z,pg]=printReady();
   if(mode==='cards'){const pages=cardPages();if(!pages.length)throw {code:'empty'};
-    pg.textContent='@media print{@page{size:A4 portrait;margin:0}}';
+    pg.textContent='@media print{@page{size:A4 '+(cardFmt()==='land'?'landscape':'portrait')+';margin:0}}';
     const h=document.createElement('div');const r=h.attachShadow({mode:'open'});
     r.innerHTML=`<style>${CARD_CSS}.cardsheet{zoom:1.1672;height:auto!important;min-height:0;padding-top:30px;break-after:page;page-break-after:always}.cardsheet:last-child{break-after:auto;page-break-after:auto}.rcard{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style>`;
     pages.forEach((p,i)=>{const s=cardSheet(p,i,pages.length);s.style.height='';r.appendChild(s);});z.appendChild(h);}
@@ -2582,7 +2619,7 @@ function activList(){syncSlots();const r=state.race,s=curSlot();const f=slotFile
 let activFit=null;
 function activUI(on){
   ['fov-pdf','fov-png'].forEach(id=>{const b=document.getElementById(id);if(b)b.hidden=on;});
-  ['fopt-plan-l','fov-opts','fov-cinfo'].forEach(id=>{const b=document.getElementById(id);if(b&&on)b.hidden=true;});
+  ['fopt-plan-l','fov-opts','fov-cinfo','fov-cfmt'].forEach(id=>{const b=document.getElementById(id);if(b&&on)b.hidden=true;});
   const pg=document.getElementById('fov-pages');if(pg&&on)pg.textContent='';
   if(on){const L=activList();const box=document.getElementById('fov-prev');const m=document.getElementById('fov-msg');m.className='msg';m.textContent=L.units.length?'A4 paysage, 1 à 2 pages.':'Ajoute des unités à ta liste d’abord.';activFit=activPreview(box,L,DB,ACT_TR);}
   else activFit=null;}
