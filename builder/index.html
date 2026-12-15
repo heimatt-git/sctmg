@@ -2288,7 +2288,7 @@ const CARD_CSS=`
 .rcard.land.wide .ra p{font-size:5.30px;line-height:1.18}.rcard.land.wide .ra b{font-size:6.40px}.rcard.land.wide .ras{padding:4px 6px}.rcard.land.wide .ras>*{margin-bottom:2.5px}
 .rcard.land .rkb{border-top:0.81px solid #d6dde5;background:#f1f4f7;padding:3px 7px;font-size:6.60px;line-height:1.3;color:#141c25}
 .rcard.land .ra .rah{row-gap:1.5px;align-items:center;line-height:1.4}
-.rcard.land .ra .rah span.hty{display:inline-block;line-height:1.4;vertical-align:baseline;border-radius:2.6px;padding:0 3.5px;color:#fff;font-weight:700;text-transform:uppercase;letter-spacing:.04em;font-size:.92em;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.rcard.land .ra .rah span.hty{display:inline-block;line-height:1.15;vertical-align:baseline;border-radius:2.6px;padding:1.35px 3.5px .1px;color:#fff;font-weight:700;text-transform:uppercase;letter-spacing:.04em;font-size:.92em;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .rcard.land .ra .rah span.hty.pa{background:#6b7785}.rcard.land .ra .rah span.hty.ac{background:#1f6fb5}.rcard.land .ra .rah span.hty.re{background:#b35a12}
 .rcard.land .ra .rah span.hph{font-weight:700}.rcard.land .ra .rah span.hph.an{color:#5b6673}.rcard.land .ra .rah span.hph.mv{color:#2e7d4f}.rcard.land .ra .rah span.hph.as{color:#b3261e}.rcard.land .ra .rah span.hph.cb{color:#6a2c86}
 .rcard.land .ra .rah span.hco{font-weight:700;color:#141c25}
@@ -2296,6 +2296,13 @@ const CARD_CSS=`
 .rcard.land .hv{font-weight:700}.rcard.land .htr{font-style:italic;color:#3d4a57}
 .rcard.land .hen{background:#fbd9d6;font-weight:700;border-radius:2px;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .rcard.land .ham{background:#d3efdc;font-weight:700;border-radius:2px;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.rcard.land .rsub.tgs{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px;opacity:1}
+.rcard.land .tg1{display:inline-block;vertical-align:middle;font-size:6.6px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;line-height:1.2;padding:1.2px 4px .2px;border:.9px solid rgba(255,255,255,.85);border-radius:2.6px}
+.rcard.land table.rw.t2 th,.rcard.land table.rw.t2 td{text-align:center;padding-left:1.4px;padding-right:1.4px}
+.rcard.land table.rw.t2 th:first-child,.rcard.land table.rw.t2 td:first-child{text-align:left;padding-left:6px}
+.rcard.land table.rw.t2 td.rsg{min-width:34px}
+.rcard.land table.rw.t2 th:nth-child(even),.rcard.land table.rw.t2 tr:not(.rkw) td:nth-child(even){background:#eef1f4;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.rcard.land table.rw.t2 tr.rkw td{text-align:left;background:none}
 .rcard.land .rkb b{color:var(--rc);font-weight:700;text-transform:uppercase;letter-spacing:.05em;font-size:6.05px;margin-right:4px}
 `;
 const PHFR={ASSAULT:'Assaut',COMBAT:'Combat',MOVEMENT:'Mouvement',ANY:'Toute phase'};
@@ -2351,7 +2358,11 @@ function cardHTML(s,abs,cont,dense,land){
   const stats=`<div class="rs">${s.stats.map(([l,v])=>`<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>`;
   const foot=`<div class="rf"><span>${esc(s.foot[0])}</span><span>${esc(s.foot[1]||'')}</span></div>`;
   if(land){const kw=cardKws(s,abs);
-    return `<div class="rcard land${dense==='cmp'?' cmp':dense==='wide'?' dense wide':dense?' dense':''}" style="--rc:${s.acc}">${head}<div class="lbody"><div class="lleft">${cont?'':stats+s.weapons}</div><div class="ras">${abs.join('')}</div></div>${kw.length?`<div class="rkb"><b>Mots-clés</b>${esc(kw.join(' · '))}</div>`:''}${foot}</div>`;}
+    /* v24 : types de l'unité en étiquettes ; armes : colonne « Type » nommée, valeurs centrées, une colonne sur deux grisée */
+    const tg=String(s.tags||'').split(/,\s*/).filter(Boolean);
+    const headL=tg.length?head.replace(/<div class="rsub">[^<]*<\/div>/,`<div class="rsub tgs">${tg.map(t=>`<span class="tg1">${esc(t)}</span>`).join('')}</div>`):head;
+    const wL=String(s.weapons||'').replace('<table class="rw">','<table class="rw t2">').replace('<th>Arme</th><th></th>','<th>Arme</th><th>Type</th>');
+    return `<div class="rcard land${dense==='cmp'?' cmp':dense==='wide'?' dense wide':dense?' dense':''}" style="--rc:${s.acc}">${headL}<div class="lbody"><div class="lleft">${cont?'':stats+wL}</div><div class="ras">${abs.join('')}</div></div>${kw.length?`<div class="rkb"><b>Mots-clés</b>${esc(kw.join(' · '))}</div>`:''}${foot}</div>`;}
   return `<div class="rcard${dense?' dense':''}" style="--rc:${s.acc}">${head}
   ${cont?'':stats+s.weapons}
   <div class="ras">${abs.join('')}</div>${foot}</div>`;}
