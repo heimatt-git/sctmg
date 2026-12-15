@@ -2033,7 +2033,7 @@ var PLAN = (function(){
     const holders = P.filter(p => !p.fly && !p.u.summoned);
     const supTot = P.filter(p => !p.u.summoned).reduce((a, p) => a + p.sup, 0);
     H('En bref', `<ul class="${ul}">
-      <li><b>Mission</b> : ${M.isDefault ? `valeurs par défaut ${E(SCALEFR[M.scale] || M.scale || '')} (supply ${M.start}, +${M.inc} par round, ${M.rounds} rounds). Renseigne ta Mission Card pour affiner.` : `${M.name ? E(M.name) + ' · ' : ''}supply ${M.start} au round 1, +${M.inc} par round, ${M.rounds} rounds.`}</li>
+      <li><b>Mission</b> : ${M.isDefault ? `valeurs par défaut ${E(SCALEFR[M.scale] || M.scale || '')} (supply ${M.start}, +${M.inc} par round, ${M.rounds} rounds). Choisis la mission pour affiner.` : `${M.name ? E(M.name) + ' · ' : ''}supply ${M.start} au round 1, +${M.inc} par round, ${M.rounds} rounds.`}</li>
       <li><b>Armée</b> : ${P.length} unités, supply total ${supTot} · ${holders.length} unités au sol pour tenir les marqueurs.</li>
       <li><b>Ressource</b> : ${resTot} ${E(res)} par round (Faction Card + Tactical Cards).</li></ul>`);
 
