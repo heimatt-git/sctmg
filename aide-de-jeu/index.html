@@ -728,6 +728,16 @@ details.tafter[open]>summary::after,details.tstfold[open]>summary::after{content
 /* fenêtre ouverte (panneau du bas, fenêtre centrée, recherche) : la page derrière ne défile plus */
 html:has(body > .backdrop),html:has(body > .pop.center),html:has(.kwsov){overflow:hidden}
 .pop,.pop .popbody,.kwsov,.kwsov *{overscroll-behavior:contain}
+/* v24 : unités invoquées */
+.sumb{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;line-height:1.3;padding:2px 6px 1px;border-radius:4px;background:#6a2c86;color:#fff;margin-right:6px;vertical-align:1px}
+.tchip .sumb{font-size:9px;margin:0 0 2px;align-self:flex-start}
+.tsumc .tn{display:block}
+.sumbox{border-left:3px solid #6a2c86;padding-left:8px}
+.sumbox .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.sumnote{margin-top:6px}.sumnote .sumx{margin-top:3px;font-weight:600}
+.sumbox .sumh{margin-top:10px}
+.tchip .sumw{display:block;margin-top:3px;font-size:.85em;opacity:.9}
+.actopen h2.acth{display:flex;justify-content:space-between;align-items:center;gap:8px}.actopen h2.acth .actfb .btn{text-transform:none;letter-spacing:0}
 </style><style>.homelnk{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:6px;border:1px solid var(--line,#d0d8e1);color:inherit;text-decoration:none;font-size:16px;line-height:1;flex:none;align-self:center}.homelnk:hover{border-color:currentColor}</style></head><body>
 
 <div class="hud">
@@ -851,7 +861,9 @@ const RES = () => RACE().resource;
 const mission = () => MISS[S.setup.mission];
 const deploy = () => DEPL[S.setup.deploy];
 const lastRound = () => mission().game_length;
-const allUnitsOf = race => Object.assign({}, DB.races[race].units, DB.races[race].summoned_units || {});
+const allUnitsOf = race => Object.assign({}, DB.races[race].units, DB.races[race].summoned_units || {}, DB.races[race].summoned_structures || {});
+/* v24 : une Structure (Omega Worm, Turret, Pylon, drones…) ne s'active jamais */
+const isStructU = u => { const d = udef(u); return !!(d && d.abilities && d.abilities.STRUCTURE); };
 function udef(u){ return allUnitsOf(u.race)[u.key]; }
 function supplyFor(def, n){
   if (!n) return 0;
@@ -2275,8 +2287,8 @@ function weaponTable(ws){
   }</tbody></table></div>`;
 }
 function statsHTML(def){
-  const s = def.stats, sp = s.speed_last_model ? s.speed + '/' + s.speed_last_model : s.speed;
-  return `<div class="stats">${[['Speed', sp+'"'],['Armure', s.armour],['Evade', s.evade],['PV', s.hp],['Bouclier', s.shield||'—'],['Taille', s.size]].map(([l, v]) => `<div><div class="lbl">${l}</div><div class="num">${esc(v)}</div></div>`).join('')}</div>`;
+  const s = def.stats, sp = s.speed == null ? '–' : (s.speed_last_model ? s.speed + '/' + s.speed_last_model : s.speed) + '"';   /* v24 : structures sans Speed */
+  return `<div class="stats">${[['Speed', sp],['Armure', s.armour],['Evade', s.evade],['PV', s.hp],['Bouclier', s.shield||'—'],['Taille', s.size]].map(([l, v]) => `<div><div class="lbl">${l}</div><div class="num">${esc(v)}</div></div>`).join('')}</div>`;
 }
 
 /* ================= armées ================= */
@@ -2420,7 +2432,7 @@ function simpleActionsHTML(u){
 /* ---- onglet Phase en mode simplifié ---- */
 function simpleList(){
   const ph = PH[S.phase].id;
-  const elig = u => !(u.summoned && u.loc !== 'table') && u.loc !== 'dead' && (ph === 'MOVEMENT' || (ph === 'ASSAULT' ? u.loc === 'table' : u.loc === 'table' && u.engaged && !isFlying(udef(u))));
+  const elig = u => !(u.summoned && u.loc !== 'table') && !isStructU(u) && u.loc !== 'dead' && (ph === 'MOVEMENT' || (ph === 'ASSAULT' ? u.loc === 'table' : u.loc === 'table' && u.engaged && !isFlying(udef(u))));
   const l = S.units.filter(elig);
   return l.filter(u => !u.act[S.phase]).concat(l.filter(u => u.act[S.phase]));   // à activer d'abord, déjà jouées en bas
 }
@@ -2888,6 +2900,8 @@ function extrasCleanup(){
   stukovCleanup();
   S.tokens = [];
   S.units.concat(S.opp.units).filter(u => u.loc === 'table' && hasAb(u, 'TIMED_LIFE')).forEach(u => { u.loc = 'res'; u.engaged = false; statusOffTable(u); logA(unitName(u) + ' retirée (Timed Life)', 'act'); });
+  /* v24 : Point Defense Drone, retiré à la fin du round (Rapid Ingress, Faction Card Raynor's Raiders) */
+  S.units.concat(S.opp.units).filter(u => u.loc === 'table' && u.summoned && u.key === 'Point_Defense_Drone').forEach(u => { u.loc = 'res'; u.engaged = false; statusOffTable(u); logA(unitName(u) + ' retiré (Rapid Ingress : fin du round)', 'act'); });
 }
 /* hook paiement */
 function extrasFromAbility(holder, a, entry){
@@ -4424,7 +4438,7 @@ const T = {open:null, reopen:null};
 const tPh = () => PH[S.phase].id;
 /* unité invoquée (Holo Decoy, Roachling…) : elle n'existe que sur la table (retirée au nettoyage, Timed Life) */
 const offSummon = u => !!u.summoned && u.loc !== 'table';
-const tElig = u => { const ph = tPh(); return !offSummon(u) && u.loc !== 'dead' && (ph === 'MOVEMENT' || (ph === 'ASSAULT' ? u.loc === 'table' : ph === 'COMBAT' ? u.loc === 'table' && u.engaged && !isFlying(udef(u)) : false)); };
+const tElig = u => { const ph = tPh(); return !offSummon(u) && !isStructU(u) && u.loc !== 'dead' && (ph === 'MOVEMENT' || (ph === 'ASSAULT' ? u.loc === 'table' : ph === 'COMBAT' ? u.loc === 'table' && u.engaged && !isFlying(udef(u)) : false)); };
 const tCostLbl = (a, card) => { const ct = costTxt(a), n = costVal(a);
   if (card){ const c = S.cards.find(x => x.id === card); return `(carte ${esc(c ? nm(c.key, cardDef(c)) : '')}${n ? ', ' + esc(ct) : ''})`; }
   return n ? `(${esc(ct)})` : '(gratuit)'; };
@@ -4491,18 +4505,20 @@ function tGroup(title, arr, open){
   return `<div class="tgh">${esc(title)} <span class="muted">(${arr.length})</span></div><div class="tchips">${arr.map(tChip).join('')}</div>`;
 }
 function tSide(arr, mine){
-  arr = arr.filter(u => !offSummon(u));
+  const sumTodo = arr.filter(u => u.summoned && u.loc === 'table' && tElig(u) && !u.act[S.phase]).length;
+  arr = arr.filter(u => !u.summoned);   /* v24 : les invocations ont leur propre groupe (tSumGroup) */
   const dead = arr.filter(u => u.loc === 'dead'), live = arr.filter(u => u.loc !== 'dead');
   let h = '';
   if (mine && actPhase()){
     const todo = live.filter(u => tElig(u) && !u.act[S.phase]), done = live.filter(u => tElig(u) && u.act[S.phase]);
     const rest = live.filter(u => !tElig(u));
     h += tGroup('À activer', todo) + tGroup('Déjà activées', done) + tGroup('Sur la table', rest.filter(u => u.loc === 'table')) + tGroup('En réserve', rest.filter(u => u.loc === 'res'));
-    if (!todo.length && !S.passed.me) h = `<div class="tpassbig"><span>Toutes tes unités ont joué.</span><button class="btn pri" data-pass="me">Je passe</button></div>` + h;
+    if (!todo.length && !sumTodo && !S.passed.me) h = `<div class="tpassbig"><span>Toutes tes unités ont joué.</span><button class="btn pri" data-pass="me">Je passe</button></div>` + h;
   } else {
     h += tGroup('Sur la table', live.filter(u => u.loc === 'table')) + tGroup('En réserve', live.filter(u => u.loc === 'res'));
   }
   if (dead.length) h += `<details class="tdead"><summary>Détruites (${dead.length})</summary><div class="tchips">${dead.map(tChip).join('')}</div></details>`;
+  h += tSumGroup(mine ? 'm' : 'o');
   return h || '<p class="muted small">Aucune unité.</p>';
 }
 function tReactions(){
@@ -4617,18 +4633,20 @@ function tWeaponsHTML(u, kind){
   return `<div class="tsec twps"><div class="tsh">${t}</div>${rows.map(([w, n]) => tWpnLine(u, w, n)).join('') || '<p class="small muted">Aucune arme utilisable pour cette action.</p>'}
     ${ko.length ? `<details class="tcardab"><summary>Pas utilisables maintenant (${ko.length})</summary>${ko.map(([w, r]) => `<div class="small muted" style="margin:4px 0"><b>${esc(w.name)}</b> : ${esc(r)}</div>`).join('')}</details>` : ''}</div>`;
 }
-function actOpenHTML(){
+function actOpenHTML(inSheet){
   const o = S.actOpen; if (!o) return ''; const u = findU(o.uid); if (!u) return '';
+  /* v24 : bouton Fiche pendant l'action (dans la fenêtre de l'unité, il est déjà en haut) */
+  const fb = inSheet ? '' : `<span class="actfb">${ficheBtn(u)}</span>`;
   const L = postList(u), own = L.filter(r => !r[2]), cards = L.filter(r => r[2]);
   if (o.wp){
     const ttl = o.kind === 'ranged' ? 'Tir' : o.kind === 'charge' ? 'Charge réussie' : 'Combat';
-    return `<div class="panel tpanel actopen" id="actOpen"><h2>${ttl} : ${esc(unitName(u))}</h2>
+    return `<div class="panel tpanel actopen" id="actOpen"><h2 class="acth"><span>${ttl} : ${esc(unitName(u))}</span>${fb}</h2>
       ${tWeaponsHTML(u, o.kind)}
       ${own.length || cards.length ? `<div class="tsec"><div class="tsh">Capacités juste après l’action</div>${own.map(r => tAbRow(r[0], r[1], r[2])).join('')}
         ${cards.map(r => tAbRow(r[0], r[1], r[2])).join('')}</div>` : ''}${postBlockedHTML(u)}
       <div class="tbtns" style="margin-top:10px"><button class="btn pri" data-tactend="1">Fin de l’action</button><button class="btn ghost" data-tactundo="1">Annuler</button></div></div>`;
   }
-  return `<div class="panel tpanel actopen" id="actOpen"><h2>Après l’action : ${esc(unitName(u))}</h2>
+  return `<div class="panel tpanel actopen" id="actOpen"><h2 class="acth"><span>Après l’action : ${esc(unitName(u))}</span>${fb}</h2>
     <p class="small"><b>${esc(o.txt || '')}</b> enregistré. Tu peux encore utiliser une capacité <b>juste après l’action</b> (règle 2.7.1), puis termine l’activation.</p>
     ${own.map(r => tAbRow(r[0], r[1], r[2])).join('')}${cards.map(r => tAbRow(r[0], r[1], r[2])).join('')}
     ${postBlockedHTML(u)}
@@ -4692,10 +4710,10 @@ function tsheetHTML(u){
   const d = udef(u), ph = tPh(), mine = u.side !== 'o', act = actPhase();
   const tags = tTags(u);
   let h = `<div class="tsheet"><div class="tsh1"><h3>${esc(unitName(u))}</h3><button class="btn small" data-tfiche="${u.id}">Fiche</button></div>
-    <div class="small muted">${u.loc === 'res' ? 'En réserve' : u.loc === 'dead' ? 'Détruite' : 'Sur la table'} · ${act ? esc(PH[S.phase].t) : esc(PH[S.phase].t)}${mine ? '' : ' · armée adverse'}${tags.length ? ' · ' + tags.join(' · ') : ''}</div>
-    <div class="tstats">${[['Speed', (d.stats.speed_last_model ? d.stats.speed + '/' + d.stats.speed_last_model : d.stats.speed) + '"'], ['Armure', d.stats.armour], ['Evade', d.stats.evade], ['PV', d.stats.hp + (d.stats.shield ? '+' + d.stats.shield : '')], ['Taille', effSize(u)]].map(([l, v]) => `<span><i>${l}</i>${esc(v)}</span>`).join('')}</div>`;
+    <div class="small muted">${u.loc === 'res' ? 'En réserve' : u.loc === 'dead' ? 'Détruite' : 'Sur la table'} · ${act ? esc(PH[S.phase].t) : esc(PH[S.phase].t)}${mine ? '' : ' · armée adverse'}${tags.length ? ' · ' + tags.join(' · ') : ''}</div>${u.summoned ? sumBoxHTML(u) : ''}
+    <div class="tstats">${[['Speed', d.stats.speed == null ? '–' : (d.stats.speed_last_model ? d.stats.speed + '/' + d.stats.speed_last_model : d.stats.speed) + '"'], ['Armure', d.stats.armour], ['Evade', d.stats.evade], ['PV', d.stats.hp + (d.stats.shield ? '+' + d.stats.shield : '')], ['Taille', effSize(u)]].map(([l, v]) => `<span><i>${l}</i>${esc(v)}</span>`).join('')}</div>`;
   if (mine && u.loc !== 'dead'){
-    if (S.actOpen && S.actOpen.uid === u.id){ h += actOpenHTML(); }
+    if (S.actOpen && S.actOpen.uid === u.id){ h += actOpenHTML(true); }
     else if (act && tElig(u) && !u.act[S.phase]){
       /* ① seulement ce qui est utilisable maintenant par cette unité ; le reste est replié */
       const ab = abilitiesOf(u), pre = ab.filter(a => a.type === 'ACTIVE' && (a.phase === ph || a.phase === 'ANY'));
@@ -4733,9 +4751,9 @@ function tPvSummary(u){ const cap = tCap(u); return u.loc === 'dead' ? 'détruit
 function tSheetEnd(u, h){
   const ph = tPh(), mine = u.side !== 'o';
   const st = h.includes('__STATE__'); h = h.replace('__STATE__', '');
-  if (!mine && u.loc === 'res' && ph === 'MOVEMENT') h += `<div class="tsec"><button class="btn pri" data-toppdep="${u.id}">Il entre en jeu</button></div>`;
+  if (!mine && !u.summoned && u.loc === 'res' && ph === 'MOVEMENT') h += `<div class="tsec"><button class="btn pri" data-toppdep="${u.id}">Il entre en jeu</button></div>`;
   if (st) h += tStateHTML(u);
-  const always = abilitiesOf(u).filter(a => a.type === 'PASSIVE' && a.phase === 'ANY');
+  const always = u.summoned ? [] : abilitiesOf(u).filter(a => a.type === 'PASSIVE' && a.phase === 'ANY');   /* v24 : déjà dans l'encart « Unité invoquée » */
   if (always.length) h += `<details class="tsec tcardab"><summary>Toujours actif (${always.length})</summary>${always.map(a => tAbRow(u.id, a, null, true)).join('')}</details>`;
   return h + '</div>';
 }
@@ -5460,6 +5478,163 @@ document.addEventListener('change', e => {
   S.setup.mission = mi; S.setup.deploy = DEPL.findIndex(x => x.level === lvl); setupChanged();
   toast('Format ' + LVLFR[lvl] + ' : ' + mission().name + ' sur ' + deploy().name + '.');
 }, true);
+/* ================= v24 : unités invoquées toujours visibles (Phase / Mes unités et Adversaire) =================
+   Chaque invocation possible de la liste (Faction Card ou unité source) a sa ligne « Unité invoquée » :
+   fiche, armes, PV, rappel tiré du texte des cartes, et selon le cas « Mettre sur la table » / « Retirer de la table ». */
+function sumFallback(k){ return k === 'Taldarim_Pylon' ? {faction_card:'Taldarim', ability:'PROXY_PYLON', models_needed:1} : null; }
+function sumManual(k){ return ['Sabotage_Drone', 'Point_Defense_Drone', 'Auto_Turret'].includes(k); }   /* posées à la main (pas d'automatisme) */
+function sumFlag(k){ return ({Omega_Worm:'worm', Infested_Missile_Turret:'turret', Pylon:'pylon', Taldarim_Pylon:'pylon'})[k] || null; }
+function sumFlagOn(key, fs){ const f = sumFlag(key); return f === 'worm' ? wormOn(fs) : f === 'turret' ? turretOn(fs) : f === 'pylon' ? pylonOn(fs) : false; }
+function sumFlagSet(key, fs, on){ const f = sumFlag(key); if (f === 'worm') wormSet(fs, on); else if (f === 'turret') turretSet(fs, on); else if (f === 'pylon') pylonSet(fs, on); }
+function sumFS(side){ return side === 'o' ? 'opp' : 'me'; }
+function sumArr(side){ return side === 'o' ? S.opp.units : S.units; }
+
+/* (var et function : utilisables dès le premier affichage, ce fichier est chargé après le premier render) */
+/* invocations possibles d'une armée, d'après sa liste */
+function sumCatalog(side){
+  const list = side === 'o' ? (S.opp && S.opp.list) : S.list; if (!list || !DB.races[list.race]) return [];
+  const race = list.race, R = DB.races[race], units = sumArr(side) || [], out = [];
+  [['summoned_units', false], ['summoned_structures', true]].forEach(([sec, struct]) => Object.entries(R[sec] || {}).forEach(([k, d]) => {
+    const f = d.summoned_from || sumFallback(k); if (!f) return;
+    if (f.faction_card){ if (list.faction === f.faction_card) out.push({side, key:k, race, struct, src:null, f}); return; }
+    const srcKeys = [f.unit].concat(f.alt_units || []);
+    units.filter(u => !u.summoned && srcKeys.includes(u.key)).forEach(u => {
+      const ab = (udef(u) || {}).abilities || {}, A = String(f.ability || '').toUpperCase();
+      if (ab[f.ability] || (u.upgrades || []).some(x => x.toUpperCase() === A)) out.push({side, key:k, race, struct, src:u.id, f});
+    });
+  }));
+  return out;
+}
+function sumUnit(e){ return (sumArr(e.side) || []).find(x => x.summoned && x.key === e.key && (!e.src || x.parent === e.src)); }
+function sumRef(e){ return `${e.side}|${e.key}|${e.src || ''}`; }
+function sumByRef(ref){ const [side, key, src] = ref.split('|'); return sumCatalog(side).find(e => e.key === key && (e.src || '') === (src || '')); }
+function sumOfUnit(u){ return sumCatalog(u.side === 'o' ? 'o' : 'm').find(e => e.key === u.key && (!e.src || e.src === u.parent)) || {side:u.side === 'o' ? 'o' : 'm', key:u.key, race:u.race, struct:isStructU(u), src:u.parent || null, f:(allUnitsOf(u.race)[u.key] || {}).summoned_from || sumFallback(u.key) || {}}; }
+function sumCanPut(e){ return e.side === 'o' || sumManual(e.key); }
+
+/* d'où vient l'invocation */
+/* nom de capacité sans display_name (OMEGA NETWORK) → Omega Network */
+function sumNice(t){ return t && t === t.toUpperCase() ? t.toLowerCase().replace(/(^|[\s\-])(\w)/g, (m, a, b) => a + b.toUpperCase()) : t; }
+function sumSrcTxt(e){
+  const k = e.f && e.f.ability; let ab = '';
+  if (e.f && e.f.faction_card){ const fc = DB.races[e.race].faction_cards[e.f.faction_card] || {}; ab = k ? sumNice(nm(k, (fc.abilities || {})[k])) : ''; return `${ab} · Faction Card ${nm(e.f.faction_card, fc)}`; }
+  const s = e.src && findU(e.src);
+  if (k && s){ const d = udef(s) || {}, A = String(k).toUpperCase(); const up = Object.entries(d.upgrades || {}).find(([x]) => x.toUpperCase() === A); ab = sumNice((d.abilities || {})[k] ? nm(k, d.abilities[k]) : up ? nm(up[0], up[1]) : nm(k)); }
+  return `${ab}${s ? ' · ' + unitName(s) : ''}`;
+}
+/* la capacité qui invoque (sur la Faction Card, l'unité source ou son upgrade) */
+function sumSrcAb(e){
+  const k = e.f && e.f.ability; if (!k) return null;
+  if (e.f.faction_card){ const fc = DB.races[e.race].faction_cards[e.f.faction_card] || {}; return (fc.abilities || {})[k] || null; }
+  const s = e.src && findU(e.src); if (!s) return null;
+  const d = udef(s) || {}, A = String(k).toUpperCase(); if ((d.abilities || {})[k]) return d.abilities[k];
+  const up = Object.entries(d.upgrades || {}).find(([x]) => x.toUpperCase() === A); return up ? up[1] : null;
+}
+/* rappel « quand et par quoi » : capacité, source, type, phase, coût */
+function sumWhenTxt(e){
+  const a = sumSrcAb(e), bits = [sumSrcTxt(e)];
+  if (a){ if (a.type) bits.push(TYFR[a.type] || a.type); if (a.phase) bits.push(PHFR[a.phase] || a.phase); const c = costTxt(a); if (c) bits.push(c); if (e.f.faction_card && a.type === 'ACTIVE') bits.push('épuise la carte'); if (a.restriction) bits.push(a.restriction); }
+  return bits.filter(Boolean).join(' · ');
+}
+/* rappels : textes des cartes, sans reformulation */
+function sumNotesHTML(e){
+  const d = allUnitsOf(e.race)[e.key] || {}, ab = d.abilities || {}, rows = [];
+  if (ab.TIMED_LIFE) rows.push(['Timed Life', ab.TIMED_LIFE, 'retirée automatiquement au nettoyage']);
+  if (e.key === 'Point_Defense_Drone'){
+    const fc = DB.races[e.race].faction_cards.Raynors_Raiders, ri = fc && fc.abilities && fc.abilities.RAPID_INGRESS;
+    if (ri) rows.push(['Rapid Ingress', ri, 'retiré automatiquement au nettoyage']);
+    if (ab.POINT_DEFENSE_LASER) rows.push(['Point Defense Laser', ab.POINT_DEFENSE_LASER, 'quand elle se déclenche, utilise « Retirer de la table »']);
+  }
+  if (ab.STRUCTURE) rows.push(['Structure', ab.STRUCTURE, '']);
+  return rows.map(([n, a, x]) => `<div class="note sumnote"><span class="lbl">${esc(n)}</span>${abText(a)}${x ? `<div class="small sumx">→ ${esc(x)}</div>` : ''}</div>`).join('');
+}
+function sumStateTxt(u){ return !u ? 'Pas invoquée' : u.loc === 'table' ? 'Sur la table' : u.loc === 'dead' ? 'Détruite' : 'Retirée'; }
+
+/* groupe « Unités invoquées » dans Mes unités / Adversaire */
+function tSumGroup(side){
+  const es = sumCatalog(side); if (!es.length) return '';
+  const chips = es.map(e => {
+    const u = sumUnit(e);
+    if (u && u.loc === 'table') return tChip(u).replace('<span class="tn">', '<span class="sumb">Unité invoquée</span><span class="tn">').replace('</button>', `<span class="tm sumw">Par ${esc(sumWhenTxt(e))}</span></button>`);
+    return `<div class="tchipw"><button class="tchip res tsumc ${side === 'o' ? 'opp' : ''}" data-tsum="${esc(sumRef(e))}"><span class="sumb">Unité invoquée</span><span class="tn">${esc(nm(e.key, allUnitsOf(e.race)[e.key]))}</span><span class="tm">${esc(sumStateTxt(u))}</span><span class="tm sumw">Par ${esc(sumWhenTxt(e))}</span></button></div>`;
+  }).join('');
+  return `<div class="tgh">Unités invoquées <span class="muted">(${es.length})</span></div><div class="tchips">${chips}</div>`;
+}
+/* encart en haut de la fiche d'une unité invoquée présente dans la partie */
+function sumBoxHTML(u){
+  const e = sumOfUnit(u);
+  /* armes et capacités affichées directement (sans passer par « Fiche ») ; les rappels ci-dessus ne sont pas répétés */
+  const shown = ['TIMED_LIFE', 'STRUCTURE'].concat(u.key === 'Point_Defense_Drone' ? ['POINT_DEFENSE_LASER'] : []);
+  const ws = weaponsOf(u, true), ab = abilitiesOf(u).filter(a => !shown.includes(a.key));
+  return `<div class="tsec sumbox"><div class="row"><span class="sumb">Unité invoquée</span><span class="small muted">Par ${esc(sumWhenTxt(e))}</span></div>${sumNotesHTML(e)}
+    ${ws.length ? `<div class="tsh sumh">Armes</div>${weaponTable(ws)}` : ''}
+    ${ab.length ? `<div class="tsh sumh">Capacités</div><div class="ablist">${ab.map(a => abHTML(u.id, Object.assign({}, a), {noUse:true})).join('')}</div>` : ''}
+    ${u.loc === 'table' ? `<div class="tbtns"><button class="btn" data-tsumoff="${esc(u.id)}">Retirer de la table</button></div>` : (sumCanPut(e) ? `<div class="tbtns"><button class="btn pri" data-tsumput="${esc(sumRef(e))}">Mettre sur la table</button></div>` : '')}</div>`;
+}
+/* fiche d'une invocation pas (ou plus) sur la table */
+function sumSheetHTML(e){
+  const d = allUnitsOf(e.race)[e.key], u = sumUnit(e), n = (e.f && e.f.models_needed) || 1;
+  const p = u || {id:'_sum_' + e.key, side:e.side, race:e.race, key:e.key, start:n, alive:n, upgrades:[], loc:'res', dmg:0, act:{}, summoned:true};
+  const ws = weaponsOf(p, true), ab = abilitiesOf(p);
+  const how = sumCanPut(e) ? `<div class="tbtns"><button class="btn pri" data-tsumput="${esc(sumRef(e))}">Mettre sur la table</button></div>`
+    : `<p class="small muted">S’invoque avec la capacité ${esc(sumSrcTxt(e))} : utilise-la depuis la fiche de son unité ou de sa carte.</p>`;
+  return `<div class="tsheet fiche"><div class="tsh1"><h3>${esc(nm(e.key, d))}</h3><span class="sumb">Unité invoquée</span></div>
+    <div class="small muted">${esc(sumStateTxt(u))} · Par ${esc(sumWhenTxt(e))}${e.side === 'o' ? ' · armée adverse' : ''} · ${esc((d.combat_tags || []).join(' · '))}</div>
+    <div class="tsec">${how}</div>${sumNotesHTML(e)}
+    <h4 class="fiche-h">Caractéristiques</h4>${statsHTML(d)}
+    <h4 class="fiche-h">Armes</h4>${weaponTable(ws)}
+    <h4 class="fiche-h">Capacités (${ab.length})</h4><div class="ablist">${ab.map(a => abHTML(p.id, Object.assign({}, a), {noUse:true})).join('') || '<p class="muted">Aucune capacité.</p>'}</div></div>`;
+}
+/* mettre sur la table / retirer */
+function sumPut(e){
+  const fs = sumFS(e.side);
+  if (sumFlag(e.key)){ sumFlagSet(e.key, fs, true); sumSync(); return sumUnit(e); }
+  const n = (e.f && e.f.models_needed) || 1, arr = sumArr(e.side);
+  let u = sumUnit(e);
+  if (!u){ u = {id:'s' + e.side + Date.now().toString(36), side:e.side, race:e.race, key:e.key, upgrades:[], act:{}, penalty:false}; arr.push(u); }
+  Object.assign(u, {start:n, alive:n, loc:'table', engaged:false, dmg:0, act:{}, parent:e.src || null, summoned:true});
+  if (!isStructU(u)) u.act[S.phase] = true;
+  statusOffTable(u);
+  logA((e.side === 'o' ? 'Adversaire : ' : '') + unitName(u) + ' mise sur la table', 'act');
+  return u;
+}
+function sumOff(u){
+  if (sumFlag(u.key)){ sumFlagSet(u.key, sumFS(u.side === 'o' ? 'o' : 'm'), false); sumSync(); return; }
+  u.loc = 'res'; u.engaged = false; statusOffTable(u);
+  logA((u.side === 'o' ? 'Adversaire : ' : '') + unitName(u) + ' retirée de la table', 'act');
+}
+/* Omega Worm, Infested Missile Turret, Pylons : l'unité suit l'état déjà géré par l'aide (S.worm, S.turret, S.pylon) */
+function sumSync(){
+  if (!S || !S.units) return;
+  ['m', 'o'].forEach(side => { const fs = sumFS(side);
+    sumCatalog(side).filter(e => sumFlag(e.key)).forEach(e => {
+      const on = sumFlagOn(e.key, fs); let u = sumUnit(e);
+      if (on && (!u || u.loc !== 'table')){
+        const n = (e.f && e.f.models_needed) || 1, arr = sumArr(side);
+        if (!u){ u = {id:'s' + side + e.key, side, race:e.race, key:e.key, upgrades:[], act:{}, penalty:false}; arr.push(u); }
+        Object.assign(u, {start:n, alive:n, loc:'table', engaged:false, dmg:0, act:{}, parent:null, summoned:true}); statusOffTable(u);
+      } else if (!on && u && u.loc === 'table'){ u.loc = 'res'; u.engaged = false; statusOffTable(u); }
+    });
+  });
+}
+/* une Structure détruite (ou ramenée) met à jour l'état correspondant */
+const _setAlive0 = setAlive;
+setAlive = function(u, n){
+  const was = u && u.loc, r = _setAlive0(u, n);
+  if (u && u.summoned && sumFlag(u.key)){ const fs = sumFS(u.side === 'o' ? 'o' : 'm');
+    if (u.loc === 'dead' && sumFlagOn(u.key, fs)) sumFlagSet(u.key, fs, false);
+    else if (was === 'dead' && u.loc === 'table' && !sumFlagOn(u.key, fs)) sumFlagSet(u.key, fs, true); }
+  return r;
+};
+const _render0 = render;
+render = function(){ try { sumSync(); } catch (err) {} return _render0.apply(this, arguments); };
+
+document.addEventListener('click', ev => {
+  const t = ev.target.closest('[data-tsum],[data-tsumput],[data-tsumoff]'); if (!t) return;
+  const d = t.dataset;
+  if (d.tsum){ const e = sumByRef(d.tsum); if (!e) return; openSheet(sumSheetHTML(e)); if (pop) pop.classList.add('wide', 'tpop'); linkifyDOM(pop); return; }
+  if (d.tsumput){ const e = sumByRef(d.tsumput); if (!e) return; const u = sumPut(e); closePop(); save(); render(); if (u) toast(unitName(u) + ' est sur la table.'); return; }
+  if (d.tsumoff){ const u = findU(d.tsumoff); if (!u) return; sumOff(u); closePop(); save(); render(); toast(unitName(u) + ' retirée de la table.'); return; }
+});
 </script>
 <script>
 /* ---------- fiche d'activation (aide de jeu) ---------- */
