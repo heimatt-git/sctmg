@@ -1410,7 +1410,7 @@ async function saveBlob(filename,blob){
   throw {code:'unavailable'};
 }
 const fStats=u=>{const s=u.stats;const sp=s.speed==null?'–':(s.speed_last_model!=null?`${s.speed}/${s.speed_last_model}`:s.speed);
-  return [s.shield?['Shield',s.shield]:null,['Vitesse',sp],['Armure',s.armour],['Evade',s.evade],['PV',s.hp],['Size',s.size]].filter(Boolean);};
+  return [s.shield?['Shield',s.shield]:null,['Vitesse',sp],['Armure',s.armour],['Evade',s.evade],['PV',s.hp],['Taille',s.size]].filter(Boolean);};
 function fWeapons(u,e,c){
   const rows=[];const ups=e.up;
   Object.entries(u.weapons||{}).forEach(([k,w])=>{if(w.requires_upgrade&&!ups.includes(w.requires_upgrade))return;
@@ -1455,21 +1455,27 @@ function ficheBlocks(mode,opts){opts=opts||{};
     c.rows.forEach(r=>{const u=r.u,e=r.e;const ws=fWeapons(u,e,r.c);
       const ab=Object.entries(u.abilities||{}).filter(([k,a])=>!['STRUCTURE'].includes(k));
       const upAb=e.up.map(k=>[k,u.upgrades[k]]).filter(([k,up])=>up&&!up.weapon_replacement&&!up.weapon_added);
-      B.push(`<div class="ub"><div class="uh"><h3>${esc(nm(e.key,u))} <span>×${r.c.models} · ${esc(u.combat_role)} · ${esc(u.combat_tags.join(', '))}</span></h3>
+      /* v24 : bloc d'unité plus lisible (rôle et types en étiquettes, armes : Type Tir/CàC, Surge regroupé, colonnes centrées ; capacités comme sur les cartes 140 × 100) */
+      B.push(`<div class="ub n2"><div class="uh"><div><h3>${esc(nm(e.key,u))} <span class="role">${esc(u.combat_role)}</span> <span class="nfig">×${r.c.models}</span></h3>${fTags(u.combat_tags)}</div>
         <div class="st">${fStats(u).map(([l,v])=>`<div><b>${esc(v)}</b><span>${l}</span></div>`).join('')}</div></div>
-        ${ws.length?`<table class="ft wt"><thead><tr><th>Arme</th><th>Phase</th><th>Rng</th><th>Cible</th><th>RoA</th><th>Hit</th><th>Surge</th><th>S Dice</th><th>Dmg</th><th>Mots-clés</th></tr></thead><tbody>${ws.map(([n,w,note])=>`<tr><td><b>${esc(n)}</b>${note?`<br><i>${esc(note)}</i>`:''}</td><td>${esc(cap(w.phase||'ASSAULT'))}</td><td>${esc(fRng(w))}</td><td>${esc(w.target)}</td><td>${esc(w.roa)}</td><td>${esc(w.hit)}</td><td>${esc(fSurge(w))}</td><td>${esc(w.s_dice||'–')}</td><td>${esc(w.dmg)}</td><td>${esc((w.keywords||[]).join(', ')||'–')}</td></tr>`).join('')}</tbody></table>`:''}
-        <ul class="ab">${ab.map(([k,a])=>fAb(k,a)).join('')}${upAb.map(([k,a])=>fAb(k,a,true)).join('')}</ul></div>`);});
+        ${fWTable(ws)}
+        ${fAbs(ab.map(([k,a])=>cardAb(k,a)).concat(upAb.map(([k,a])=>cardAb(k,a,true))))}</div>`);});
     const cardsAb=[[c.fk,F,'Faction Card'],...(L.creep&&R.creep_cards[L.creep]?[[L.creep,R.creep_cards[L.creep],R.creep_cards[L.creep].virus?'Carte Virus':'Creep Card']]:[]),...[...new Set(L.tactical)].map(k=>[k,R.tactical_cards[k],'Tactical Card'])].filter(x=>x[1]);
     if(opts.compactCards){B.push(`<h2 class="sub">Capacités des cartes</h2>`);
-      const cb=cardsAb.map(([k,o,t])=>`<div class="cc"><div class="cch"><b>${esc(nm(k,o))}</b> <span>${t}</span></div>${Object.entries(o.abilities||{}).map(([ak,a])=>`<p><b>${esc(abName(ak,a))}</b> <span class="ty">${esc(a.type||'')}</span> <span class="ph">${esc(cap(a.phase||''))}${a.restriction?' · '+esc(a.restriction):''}</span> — ${esc(frB(a.text)||a.text||'')}</p>`).join('')}</div>`);
+      const cb=cardsAb.map(([k,o,t])=>`<div class="cc"><div class="cch"><b>${esc(nm(k,o))}</b> <span>${t}</span></div>${fAbs(Object.entries(o.abilities||{}).map(([ak,a])=>cardAb(ak,a)))}</div>`);
       for(let i=0;i<cb.length;i+=2)B.push(`<div class="ccrow">${cb[i]}${cb[i+1]||'<div></div>'}</div>`);}
-    else cardsAb.forEach(([k,o,t])=>B.push(`<div class="ub"><div class="uh"><h3>${esc(nm(k,o))} <span>${t}</span></h3></div><ul class="ab">${Object.entries(o.abilities||{}).map(([ak,a])=>fAb(ak,a)).join('')}</ul></div>`));
-    sums.forEach(x=>B.push(`<div class="ub"><div class="uh"><h3>${esc(nm(x.k,x.s))} <span>Invocation · ${esc(srcTxt(race,x))}</span></h3><div class="st">${fStats(x.s).map(([l,v])=>`<div><b>${esc(v)}</b><span>${l}</span></div>`).join('')}</div></div><ul class="ab">${Object.entries(x.s.abilities||{}).map(([ak,a])=>fAb(ak,a)).join('')}</ul></div>`));
+    else cardsAb.forEach(([k,o,t])=>B.push(`<div class="ub n2"><div class="uh"><h3>${esc(nm(k,o))} <span class="nfig">${t}</span></h3></div>${fAbs(Object.entries(o.abilities||{}).map(([ak,a])=>cardAb(ak,a)))}</div>`));
+    sums.forEach(x=>B.push(`<div class="ub n2"><div class="uh"><div><h3>${esc(nm(x.k,x.s))} <span class="nfig">Invocation · ${esc(srcTxt(race,x))}</span></h3>${fTags(x.s.combat_tags)}</div><div class="st">${fStats(x.s).map(([l,v])=>`<div><b>${esc(v)}</b><span>${l}</span></div>`).join('')}</div></div>${fWTable(fWeapons(x.s,{up:[]}))}${fAbs(Object.entries(x.s.abilities||{}).filter(([k])=>k!=='STRUCTURE').map(([ak,a])=>cardAb(ak,a)))}</div>`));
   }
   B.push(`<div class="ff">StarCraft TMG Builder · base v${esc(DB.metadata.database_version)} · coûts ${esc(DB.metadata.cost_table_version)}</div>`);
   if(opts.plan&&c.rows.length){const ps=PLAN.sections(planCtx({table:'ft',list:'ab'}));ps.forEach((x,i)=>B.push((i?'':`<h2 class="sec">Plan de jeu</h2>`)+x));}
   return {blocks:B,acc,race};
 }
+/* v24 : morceaux du bloc d'unité de la fiche « Aide de jeu » */
+function fTags(tags){return (tags||[]).length?`<div class="tgs">${tags.map(t=>`<span class="tg">${esc(t)}</span>`).join('')}</div>`:'';}
+function fWTable(ws){if(!ws.length)return '';const kwU=x=>{const re=new RegExp(KW_RE.source,'g');return esc(x).replace(re,m=>/^[A-Z][A-Z\-]+/.test(m)?`<span class="hk">${m}</span>`:m);};
+  return `<table class="ft wt e2"><thead><tr><th>Arme</th><th>Type</th><th>Port.</th><th>Cible</th><th>RoA</th><th>Hit</th><th>Surge</th><th>Dmg</th><th>Mots-clés</th></tr></thead><tbody>${ws.map(([n,w,note])=>`<tr><td><b>${esc(n)}</b>${note?`<br><span class="wn">${esc(note)}</span>`:''}</td><td>${(w.phase||'ASSAULT')==='COMBAT'?'CàC':'Tir'}</td><td>${esc(fRng(w))}</td><td>${esc(w.target||'')}</td><td>${esc(w.roa)}</td><td>${esc(w.hit)}</td><td>${esc(fSurge(w)==='–'?'–':fSurge(w)+(w.s_dice?' '+w.s_dice:''))}</td><td>${esc(w.dmg)}</td><td class="kwc">${(w.keywords||[]).length?kwU(w.keywords.join(', ')):'–'}</td></tr>`).join('')}</tbody></table>`;}
+function fAbs(list){return list.length?`<div class="abl">${landAbs(list).join('')}</div>`:'';}
 function fAb(k,a,isUp){const cost=a.cost?costTxt(a.cost):'';let opt='';if(a.options)opt=`<br>${a.options.map(o=>`${esc(costTxt(o.cost))} : ${esc(o.effect)}`).join('<br>')}`;
   return `<li><b>${esc(abName(k,a))}</b>${isUp?' <i>(upgrade)</i>':''} <span class="ty">${esc(a.type||'')}</span> <span class="ph">${esc(cap(a.phase||''))}${a.restriction?' · '+esc(a.restriction):''}</span>${cost?` <span class="co">${esc(cost)}</span>`:''}<br>${esc(frB(a.text)||a.text||'')}${opt}</li>`;}
 const FICHE_CSS=`.fiche{width:680px;background:#fff;color:#1b2127;font:13px/1.55 Helvetica,Arial,sans-serif;padding:30px 32px;box-sizing:border-box;letter-spacing:.01em;-webkit-font-smoothing:antialiased}
@@ -1509,6 +1515,24 @@ const FICHE_CSS=`.fiche{width:680px;background:#fff;color:#1b2127;font:13px/1.55
 .plan-sec{margin-top:12px}.plan-sec h3{font:700 15px/1.3 Helvetica,Arial,sans-serif;margin:0 0 6px;color:var(--fa)}
 .pl-ph{font:700 11px Helvetica,Arial,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#5a6571;margin:8px 0 3px}
 .pl-note,.pl-foot{font-size:11px;color:#5a6571;margin:6px 0 0}.fiche ul.ab li{list-style:disc;margin-left:16px}
+.n2 .uh{align-items:flex-start}.n2 h3 .role{display:inline-block;font-size:9px;font-weight:700;letter-spacing:.06em;border:1px solid var(--fa);color:var(--fa);border-radius:3px;padding:1.6px 5px .4px;vertical-align:3px}
+.n2 h3 .nfig{font-size:12px;color:#5a6571;font-weight:400}
+.n2 .tgs{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.n2 .tg{font-size:9px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:var(--fa);color:#fff;border-radius:3px;padding:1.6px 5px .4px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.e2 th,.e2 td{text-align:center}.e2 th:first-child,.e2 td:first-child,.e2 th:last-child,.e2 td:last-child{text-align:left}
+.e2 th:nth-child(even),.e2 td:nth-child(even){background:#eef1f4;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.e2 .wn{font-size:10px;color:#5a6571}.e2 .kwc{font-size:11px}
+.fiche .hk{font-weight:700;text-decoration:underline dotted var(--fa);text-decoration-thickness:1px;text-underline-offset:2px}
+.abl{display:grid;gap:6px;margin-top:8px}.cc .abl{gap:4px;margin-top:3px}
+.abl .ra .rah{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.abl .ra .rah b{color:var(--fa);font-size:13px}
+.abl .ra .rah span{font-size:11px;color:#5a6571}.abl .ra .rah span.rup{font-size:9.5px;text-transform:uppercase;letter-spacing:.05em;background:#eef1f4;border-radius:3px;padding:0 4px;color:#1b2127}
+.abl .ra p{margin:1px 0 0;font-size:12.5px;line-height:1.45}
+.abl .ra .rah span.hty{display:inline-block;line-height:1.15;border-radius:3px;padding:2px 5px .3px;color:#fff;font-weight:700;text-transform:uppercase;letter-spacing:.04em;font-size:9.5px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.abl .ra .rah span.hty.pa{background:#6b7785}.abl .ra .rah span.hty.ac{background:#1f6fb5}.abl .ra .rah span.hty.re{background:#b35a12}
+.abl .ra .rah span.hph{font-weight:700}.abl .ra .rah span.hph.an{color:#5b6673}.abl .ra .rah span.hph.mv{color:#2e7d4f}.abl .ra .rah span.hph.as{color:#b3261e}.abl .ra .rah span.hph.cb{color:#6a2c86}
+.abl .ra .rah span.hco{font-weight:700;color:#1b2127}
+.abl .hv,.abl .hen,.abl .ham{font-weight:700}.abl .htr{font-style:italic;color:#3d4a57}
+.cc .abl .ra .rah b{font-size:11px}.cc .abl .ra p{font-size:10.5px;line-height:1.4}.cc .abl .ra .rah span{font-size:9.5px}.cc .abl .ra .rah span.hty{font-size:8px}
+.fiche.small .abl{gap:4px}.fiche.small .abl .ra p{font-size:10.8px;line-height:1.4}.fiche.small .abl .ra .rah b{font-size:11.5px}
 .ff{margin-top:20px;padding-top:8px;border-top:1px solid #d6dce2;color:#8a949e;font-size:10px;text-align:right}`;
 function ficheHost(){let h=document.getElementById('fiche-host');if(!h){h=document.createElement('div');h.id='fiche-host';h.style.cssText='position:fixed;left:-10000px;top:0;z-index:-1';document.body.appendChild(h);
   const st=document.createElement('style');st.textContent=FICHE_CSS;document.head.appendChild(st);}return h;}
@@ -2301,13 +2325,14 @@ const CARD_CSS=`
 .rcard.land table.rw.t2 th,.rcard.land table.rw.t2 td{text-align:center;padding-left:1.4px;padding-right:1.4px}
 .rcard.land table.rw.t2 th:first-child,.rcard.land table.rw.t2 td:first-child{text-align:left;padding-left:6px}
 .rcard.land table.rw.t2 td.rsg{min-width:34px}
+.rcard.land.dense table.rw{font-size:5.9px}.rcard.land.dense table.rw th{font-size:4.9px;letter-spacing:0}.rcard.land.dense table.rw.t2 td.rsg{min-width:28px}.rcard.land.dense table.rw.t2 th,.rcard.land.dense table.rw.t2 td{padding-left:1px;padding-right:1px}
 .rcard.land table.rw.t2 th:nth-child(even),.rcard.land table.rw.t2 tr:not(.rkw) td:nth-child(even){background:#eef1f4;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .rcard.land table.rw.t2 tr.rkw td{text-align:left;background:none}
 .rcard.land .rkb b{color:var(--rc);font-weight:700;text-transform:uppercase;letter-spacing:.05em;font-size:6.05px;margin-right:4px}
 `;
 const PHFR={ASSAULT:'Assaut',COMBAT:'Combat',MOVEMENT:'Mouvement',ANY:'Toute phase'};
 const TYFR={PASSIVE:'Passive',ACTIVE:'Active',REACTION:'Réaction'};
-const TGFR={Ground:'Sol',All:'Tous',Flying:'Air'};
+const TGFR={}; /* v24 : les cibles restent en anglais (Ground, All, Flying), comme les types des unités */
 /* rendu isolé (Shadow DOM) : aperçu et mesure identiques au PDF, sans les styles de la page */
 function shadowBox(extra){const h=document.createElement('div');h.style.cssText='all:initial;display:block';const r=h.attachShadow({mode:'open'});r.innerHTML=`<style>${FICHE_CSS}${CARD_CSS}${extra||''}</style>`;return [h,r];}
 const PREV_CSS='.cardsheet{zoom:.75;margin:0 auto 10px;box-shadow:0 1px 4px rgb(0 0 0 / .2)}@media (max-width:600px){.cardsheet{zoom:.5}}';
