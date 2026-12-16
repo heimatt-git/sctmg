@@ -738,6 +738,12 @@ html:has(body > .backdrop),html:has(body > .pop.center),html:has(.kwsov){overflo
 .sumbox .sumh{margin-top:10px}
 .tchip .sumw{display:block;margin-top:3px;font-size:.85em;opacity:.9}
 .actopen h2.acth{display:flex;justify-content:space-between;align-items:center;gap:8px}.actopen h2.acth .actfb .btn{text-transform:none;letter-spacing:0}
+/* supply détruit : correction au scoring */
+.dadj{border:1px solid var(--line);border-radius:6px;padding:6px 8px;margin:6px 0 8px}
+.dadj .drow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px}
+.dadj .drow > span:first-child{flex:1 1 180px}
+.dadj .stp b{min-width:26px;text-align:center}
+.dadj .stp button:disabled{opacity:.4}
 </style><style>.homelnk{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:6px;border:1px solid var(--line,#d0d8e1);color:inherit;text-decoration:none;font-size:16px;line-height:1;flex:none;align-self:center}.homelnk:hover{border-color:currentColor}</style></head><body>
 
 <div class="hud">
@@ -1350,10 +1356,15 @@ function missionStartHTML(){
 }
 
 /* ---- score ---- */
+/* supply détruit : compte auto (retraits de figurines) + correction saisie au scoring */
+function dAuto(side, r){ return (S.destroyed[side] || {})[r] || 0; }
+function dAdjOf(side, r){ return ((S.dAdj || {})[side] || {})[r] || 0; }
+function destroyedOf(side, r){ return Math.max(0, dAuto(side, r) + dAdjOf(side, r)); }
+function destroyedTotal(side){ const rs = new Set([...Object.keys(S.destroyed[side] || {}), ...Object.keys(((S.dAdj || {})[side]) || {})]); let t = 0; rs.forEach(r => { t += destroyedOf(side, r); }); return t; }
 function computeScore(){
   const m = mission(), r = S.round, lines = [], add = {me:0, opp:0};
   const put = (side, v, t) => { if (v){ add[side] += v; lines.push([side, v, t]); } };
-  const dMe = S.destroyed.opp[r] || 0, dOpp = S.destroyed.me[r] || 0;
+  const dMe = destroyedOf('opp', r), dOpp = destroyedOf('me', r);
   let resMe = 0, resOpp = 0;
   if (r >= lastRound()){ resMe = S.opp.units.filter(u => u.loc === 'res').reduce((a, u) => a + curSup(u), 0); resOpp = S.units.filter(u => u.loc === 'res').reduce((a, u) => a + curSup(u), 0); }
   put('me', dMe + resMe, 'Supply adverse détruit ce round' + (resMe ? ` (dont ${resMe} resté en réserve au dernier round)` : ''));
@@ -1868,10 +1879,11 @@ function renderScore(){
   ${sm === 'quarters' ? quartersHTML() : ''}
   <div class="cols"><div class="panel"><h2>2 · Marquer les PV</h2><p class="sub">Calcul proposé selon la Mission Card <span class="nolink">${esc(m.name)}</span>. Vérifie et ajoute.</p>
     ${sc.manual ? `<div class="note warn">Artefact Hunt : la carte est incomplète sur la photo, le calcul n’est pas automatique. Lis la carte et ajoute les PV dans le bandeau.</div>${missionText(m)}` : ''}
+    ${dAdjHTML()}
     <table class="wp"><tbody>${sc.lines.map(([s, v, t]) => `<tr><td>${s === 'me' ? 'Toi' : 'Adversaire'}</td><td>${esc(t)}</td><td class="num">+${v}</td></tr>`).join('') || '<tr><td class="muted">Rien à marquer ce round.</td></tr>'}</tbody></table>
     <div class="row" style="margin-top:8px"><b>Toi +${sc.add.me}</b> · <b>Adversaire +${sc.add.opp}</b>
       ${S.scored[S.round] ? '<span class="pill ok">PV ajoutés</span>' : `<button class="btn pri" id="addScore">Ajouter ces PV</button>`}</div>
-    <p class="small muted">Supply détruit : compté automatiquement quand tu retires des figurines (onglets Armées et Attaque). Règle de la carte : « Score VPs equal to Enemy Supply destroyed this Round ».</p>
+    <p class="small muted">Supply détruit : compté automatiquement quand tu retires des figurines (onglets Armées et Attaque). Sinon, saisis-le avec − / + ci-dessus. Règle de la carte : « Score VPs equal to Enemy Supply destroyed this Round ».</p>
     <h2 style="margin-top:12px">3 · Fin de partie ?</h2><ol class="seq">
       <li><span>Condition spéciale : ${m.special_win_lead ? `un joueur mène de ${m.special_win_lead} PV ou plus` : 'à confirmer (carte incomplète)'}.${specialWin() ? ' <b>Atteinte !</b>' : ''}</span></li>
       <li><span>Un joueur n’a plus aucune figurine sur la table ni d’unité en réserve : le survivant gagne +10 PV.</span></li>
@@ -1885,6 +1897,12 @@ function renderScore(){
     ${S.vp.me === S.vp.opp ? `<div class="row"><span class="small">Égalité ${S.vp.me}–${S.vp.opp}. Vainqueur du roll-off :</span><span class="fpm"><button data-roll="me" class="${S.rollOff === 'me' ? 'on' : ''}">Moi</button><button data-roll="opp" class="${S.rollOff === 'opp' ? 'on' : ''}">Adversaire</button></span></div>`
       : `<p><span class="pill ok">${S.vp.me < S.vp.opp ? 'Tu prendras' : 'L’adversaire prendra'} le marqueur au round suivant</span></p>`}
     <div class="note" style="margin-top:10px">« Round suivant » fait le nettoyage s’il n’est pas fait, puis applique l’initiative.</div></div></div>`;
+}
+function dAdjHTML(){
+  const r = S.round, done = !!S.scored[r];
+  const row = (side, t) => { const a = dAuto(side, r), v = destroyedOf(side, r);
+    return `<div class="drow"><span>${t}</span><span class="stp"><button data-dadj="${side}|-1" ${done || !v ? 'disabled' : ''} aria-label="Retirer 1">−</button><b class="mono">${v}</b><button data-dadj="${side}|1" ${done ? 'disabled' : ''} aria-label="Ajouter 1">+</button></span>${v !== a ? `<span class="small muted">compté par l’aide : ${a}</span>` : ''}</div>`; };
+  return `<div class="dadj"><span class="lbl">Supply détruit ce round</span>${row('opp', 'Supply adverse détruit (pour toi)')}${row('me', 'Ton supply détruit (pour l’adversaire)')}${done ? '<p class="small muted sx-keep">PV déjà ajoutés pour ce round : corrige le score dans le bandeau si besoin.</p>' : ''}</div>`;
 }
 function quartersHTML(){
   const q = S.quarters || (S.quarters = {me:[0,0,0,0], opp:[0,0,0,0]});
@@ -3665,7 +3683,7 @@ function bilanPoints(){
   const lostMk = S.markers.filter(m => m.owner === 'opp').length, myMk = S.markers.filter(m => m.owner === 'me').length;
   if (lostMk > myMk) pts.push([3, 'Joue les marqueurs', `L’adversaire tient ${lostMk} marqueur(s), toi ${myMk}. C’est le supply total à 3" qui décide : une unité au supply élevé pèse plus qu’une nuée de figurines.`]);
   else if (myMk) good.push(`Tu tiens ${myMk} marqueur(s) contre ${lostMk}.`);
-  const dMe = Object.values(S.destroyed.opp).reduce((a, b) => a + b, 0), dOpp = Object.values(S.destroyed.me).reduce((a, b) => a + b, 0);
+  const dMe = destroyedTotal('opp'), dOpp = destroyedTotal('me');
   if (dOpp > dMe) pts.push([2 + dOpp - dMe, 'Protège ton supply', `Tu as perdu ${dOpp} supply et détruit ${dMe}. Le comparateur de cibles montre les unités adverses proches d’un palier de supply : les achever rapporte des PV.`]);
   else if (dMe) good.push(`Supply détruit : ${dMe} contre ${dOpp} perdus.`);
   const paid = new Map(); S.units.filter(u => u.loc !== 'res' || u.act).forEach(u => abilitiesOf(u).filter(a => costVal(a) > 0 && a.type !== 'PASSIVE').forEach(a => paid.set(nm(a.key, a), u)));
@@ -5037,6 +5055,9 @@ document.addEventListener('click', e => {
     let id = +(d.sdpick || d.sdauto || 0);
     if (!id){ const c = supplyDropCandidates(), cand = S.markers.filter(x => c.pool.includes(x.id) && !x.active && !x.removed); id = cand[Math.floor(Math.random() * cand.length)].id; }
     const mk = S.markers.find(x => x.id === id); mk.active = true; mk.actRound = S.round; logA(`Supply Drop : marqueur ${id} activé (vaut ${S.round} PV)`, 'score'); save(); render(); toast('Marqueur ' + id + ' activé.'); return; }
+  if (d.dadj){ const [s, n] = d.dadj.split('|'), r = S.round; if (S.scored[r]) return;
+    S.dAdj = S.dAdj || {me:{}, opp:{}}; S.dAdj[s] = S.dAdj[s] || {};
+    const nv = Math.max(0, destroyedOf(s, r) + +n); S.dAdj[s][r] = nv - dAuto(s, r); save(); render(); return; }
   if (d.mkadj){ const [id, s, n] = d.mkadj.split('|'); const mk = S.markers.find(x => x.id === +id); mk[s + 'Adj'] = (mk[s + 'Adj'] || 0) + +n; save(); render(); return; }
   if (t.id === 'applyMk'){ applyControl(); save(); render(); toast('Contrôle des marqueurs mis à jour.'); return; }
   if (t.id === 'addScore'){ const sc = computeScore(); S.vp.me += sc.add.me; S.vp.opp += sc.add.opp; S.scored[S.round] = true;
