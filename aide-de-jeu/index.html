@@ -4738,7 +4738,7 @@ function tsheetHTML(u){
         ${ko ? `<details class="tcardab"><summary>Pas utilisables maintenant (${ko})</summary>${koOwn.map(a => tAbRow(u.id, a, null)).join('')}${koCard.map(([c, a]) => tAbRow(c, a, c)).join('')}</details>` : ''}
         ${other.length ? `<details class="tcardab"><summary>Autres cartes jouables pendant cette activation (${other.length})</summary>${other.map(([c, a]) => tAbRow(c, a, c)).join('')}</details>` : ''}</div>
         ${ph === 'ASSAULT' && csActive(u) ? `<div class="note warn" style="margin-top:10px"><span class="lbl">Rappel</span>${esc(CS_TXT)}</div>` : ''}
-        <div class="tsec"><div class="tsh">② Action</div>${tActionsHTML(u)}</div>
+        ${ph === 'COMBAT' ? tWeaponsHTML(u, 'combat') : ''}<div class="tsec"><div class="tsh">② Action</div>${tActionsHTML(u)}</div>
         ${pas.length ? `<details class="tsec tafter" ${pas.length <= 2 ? 'open' : ''}><summary class="tsh">③ À retenir pendant et après (${pas.length})</summary>${pas.map(a => tAbRow(u.id, a, null, true)).join('')}</details>` : ''}`;
       h += `<details class="tsec tstfold"><summary class="tsh">PV et statuts <span class="small muted">${tPvSummary(u)}</span></summary>${tStateHTML(u)}</details>`;
       return tSheetEnd(u, h);
@@ -4898,9 +4898,11 @@ function render(){
 
 
 /* téléphone, mode simplifié : le bandeau déplié se replie tout seul dès qu'on fait défiler la page */
-let hudY0 = null;
+let hudY0 = null, hudLock = 0;
 addEventListener('scroll', () => {
   if (!U.hudOpen || document.documentElement.getAttribute('data-mode') !== 'simple' || !matchMedia('(max-width:700px)').matches){ hudY0 = null; return; }
+  /* v24 : juste après l'ouverture, le bandeau grandit et le navigateur décale la page : ce n'est pas un défilement de l'utilisateur */
+  if (Date.now() < hudLock){ hudY0 = scrollY; return; }
   if (hudY0 === null){ hudY0 = scrollY; return; }
   if (Math.abs(scrollY - hudY0) > 40){ U.hudOpen = false; hudY0 = null; saveU(); renderHud(); }
 }, {passive:true});
@@ -4986,7 +4988,7 @@ document.addEventListener('click', e => {
   if (t.closest('.pop')) return;
   closePop();
   if (d.tab){ U.tab = d.tab; saveU(); render(); window.scrollTo({top:0}); return; }
-  if (t.id === 'hudLine'){ U.hudOpen = !U.hudOpen; hudY0 = scrollY; saveU(); renderHud(); return; }
+  if (t.id === 'hudLine'){ U.hudOpen = !U.hudOpen; hudY0 = scrollY; hudLock = Date.now() + 600; saveU(); renderHud(); return; }
   if (t.id === 'bigBtn'){ U.big = !U.big; saveU(); render(); return; }
   if (t.id === 'wakeBtn'){ U.wake = U.wake === false; saveU(); wakeSync(); renderHud(); toast(U.wake ? 'L’écran reste allumé pendant la partie.' : 'Veille automatique de l’écran rétablie.'); return; }
   if (t.id === 'toastUndo'){ $('.toast').hidden = true; undo(); return; }
