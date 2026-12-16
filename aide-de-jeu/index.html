@@ -850,7 +850,7 @@ function fresh(list, oppList, setup){
   S.markers = mkMarkers();
   return S;
 }
-U = load(UKEY) || {tab:'game', sel:null, flow:{}, q:'', chDist:null, armySide:'me'};
+U = load(UKEY) || {tab:'game', simple:true, sel:null, flow:{}, q:'', chDist:null, armySide:'me'};
 S = load(KEY);
 if (!S || S.v !== 2 || !DB.races[S.race]) fresh(SAMPLE, SAMPLE_OPP);
 lastSaved = JSON.stringify(S);
@@ -1783,7 +1783,7 @@ function renderStart(){
 }
 function renderActivation(){
   const ph = PH[S.phase].id;
-  const elig = u => u.loc !== 'dead' && (ph === 'MOVEMENT' || (ph === 'ASSAULT' ? u.loc === 'table' : u.loc === 'table' && u.engaged && !isFlying(udef(u))));
+  const elig = u => !(u.summoned && u.loc !== 'table') && !isStructU(u) && u.loc !== 'dead' && (ph === 'MOVEMENT' || (ph === 'ASSAULT' ? u.loc === 'table' : u.loc === 'table' && u.engaged && !isFlying(udef(u))));
   const list = S.units.filter(elig);
   if (U.sel && !list.find(u => u.id === U.sel)) U.sel = null;
   const left = list.filter(u => !u.act[S.phase]).length;
@@ -1795,6 +1795,9 @@ function renderActivation(){
     <button class="btn" data-pass="me" ${S.passed.me ? 'disabled' : ''}>Je passe</button>
     <button class="btn" data-pass="opp" ${S.passed.opp ? 'disabled' : ''}>L’adversaire passe</button>
     ${S.firstPass[S.phase] ? `<span class="pill ok">Premier à passer : ${S.firstPass[S.phase] === 'me' ? 'toi' : 'adversaire'}${S.phase < 3 ? ' → marqueur Premier joueur en phase suivante' : ''}</span>` : ''}</div></div>`;
+  /* v24 : unités invoquées (fiche, armes, PV, rappels), comme en mode simplifié */
+  const sumM = tSumGroup('m'), sumO = tSumGroup('o');
+  if (sumM || sumO) h += `<div class="panel tpanel sumpanel"><h2>Unités invoquées</h2>${sumM ? sumM.replace('Unités invoquées', 'Mes invocations') : ''}${sumO ? sumO.replace('Unités invoquées', 'Invocations adverses') : ''}</div>`;
   h += su ? `<div class="panel active"><h2>2 · Action : ${esc(unitName(su))}</h2><div class="row">${ficheBtn(su, '')}<span class="pill race">supply ${curSup(su)}</span>${su.engaged ? '<span class="pill warn">engagée</span>' : ''}${su.penalty ? '<span class="pill bad">pénalité</span>' : ''}${burPill(su)}${burChk(su)}</div>${burNote(su)}<div class="flow">${renderFlow(su)}</div></div>`
     : `<div class="panel"><h2>2 · Action</h2><p class="muted">Choisis une unité : le logigramme te donne l’action et ses étapes.</p></div>`;
   h += `</div><div class="panel"><h2>3 · Capacités ${U.sel ? 'de ' + esc(unitName(S.units.find(x => x.id === U.sel))) : ''}</h2><p class="sub">Active : juste avant de déclarer l’action ou juste après qu’elle est résolue, jamais pendant. Une fois par round et par unité (sauf REPEATABLE).</p><div class="ablist">`;
@@ -2336,7 +2339,7 @@ function unitCard(u){
 }
 
 /* ================= mode simplifié + fiche d'unité ================= */
-const SIMPLE = () => !!U.simple;
+const SIMPLE = () => U.simple !== false;   /* v24 : mode simplifié par défaut (seul un choix explicite du mode complet le désactive) */
 const SIMPLE_HIDDEN_TABS = ['attack', 'log'];
 
 /* ---- fiche d'unité (fenêtre, dans les deux modes) ---- */
@@ -4987,7 +4990,7 @@ document.addEventListener('click', e => {
   if (t.id === 'bigBtn'){ U.big = !U.big; saveU(); render(); return; }
   if (t.id === 'wakeBtn'){ U.wake = U.wake === false; saveU(); wakeSync(); renderHud(); toast(U.wake ? 'L’écran reste allumé pendant la partie.' : 'Veille automatique de l’écran rétablie.'); return; }
   if (t.id === 'toastUndo'){ $('.toast').hidden = true; undo(); return; }
-  if (t.id === 'modeBtn'){ U.simple = !U.simple; saveU(); render(); toast(U.simple ? 'Mode simplifié : l’essentiel pour jouer. Attaque et Bilan sont masqués.' : 'Mode complet : logigramme, conseils, Attaque et Bilan.'); return; }
+  if (t.id === 'modeBtn'){ U.simple = !SIMPLE(); saveU(); render(); toast(U.simple ? 'Mode simplifié : l’essentiel pour jouer. Attaque et Bilan sont masqués.' : 'Mode complet : logigramme, conseils, Attaque et Bilan.'); return; }
   if (d.fiche){ openFiche(findU(d.fiche)); return; }
   if (d.plan){ openPlanC(); return; }
   if (t.id === 'undoBtn'){ undo(); return; }
