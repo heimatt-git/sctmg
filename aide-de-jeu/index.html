@@ -744,6 +744,11 @@ html:has(body > .backdrop),html:has(body > .pop.center),html:has(.kwsov){overflo
 .dadj .drow > span:first-child{flex:1 1 180px}
 .dadj .stp b{min-width:26px;text-align:center}
 .dadj .stp button:disabled{opacity:.4}
+/* onglet Partie : colonne Mission + Déploiement, panneau Mission */
+.colstack{display:grid;gap:16px;min-width:0}
+.mispanel .missum{margin:0 0 8px;font-weight:600}
+.mispanel .misblk{margin-top:10px}
+.mispanel .misblk p{margin:3px 0}
 </style><style>.homelnk{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:6px;border:1px solid var(--line,#d0d8e1);color:inherit;text-decoration:none;font-size:16px;line-height:1;flex:none;align-self:center}.homelnk:hover{border-color:currentColor}</style></head><body>
 
 <div class="hud">
@@ -1307,11 +1312,10 @@ function renderGame(){
     <div class="row" style="margin-top:10px"><span class="lbl">Ta couleur</span><span class="seg">${['RED','BLUE'].map(c => `<button data-colour="${c}" class="${S.setup.colour === c ? 'on' : ''}">${COLFR[c]}</button>`).join('')}</span>
       <span class="pill">${LVLFR[lvl]}</span><span class="pill">Supply ${m.supply} +${m.per_round}/round</span><span class="pill">${m.game_length} rounds</span>${m.special_win_lead ? `<span class="pill warn">Victoire si +${m.special_win_lead} PV d’avance</span>` : '<span class="pill bad">Seuil de victoire anticipée à confirmer</span>'}</div>
     ${m.to_confirm ? `<div class="note warn" style="margin-top:10px"><span class="lbl">Carte incomplète</span>${m.to_confirm.map(esc).join('<br>')}</div>` : ''}
-    <details style="margin-top:12px"><summary>Texte de la Mission Card</summary>${missionText(m)}</details>
     <div class="row" style="margin-top:12px"><button class="btn pri" id="newGameSetup">Commencer une nouvelle partie avec ces réglages</button></div>
     <div class="row" style="margin-top:10px"><button class="btn" id="saveGame">Sauvegarder la partie</button><label class="btn" style="cursor:pointer">Reprendre une partie<input type="file" id="fileGame" accept=".json,application/json" hidden></label><span class="small muted">Pour la continuer sur un autre appareil ou un autre jour.</span></div>
     <div id="ngConfirm" hidden class="note warn" style="margin-top:8px">Le round, les PV, le journal et l’état des unités repartent à zéro. <button class="btn" id="ngYes">Oui, commencer</button> <button class="btn ghost" id="ngNo">Non</button></div></div>
-  <div class="panel"><h2>${esc(d.name)}</h2><p class="sub">Tu es <b>${COLFR[myCol()]}</b>. Bandes colorées : Entry Edges et Zone of Influence (6"). Marqueurs 1 et 3 rouges, 2 et 4 bleus, 5 neutre. Pointillés : marqueur désactivé.</p>${mapSVG()}</div></div>
+  <div class="colstack">${missionPanelHTML(m)}<div class="panel"><h2>${esc(d.name)}</h2><p class="sub">Tu es <b>${COLFR[myCol()]}</b>. Bandes colorées : Entry Edges et Zone of Influence (6"). Marqueurs 1 et 3 rouges, 2 et 4 bleus, 5 neutre. Pointillés : marqueur désactivé.</p>${mapSVG()}</div></div></div>
   <div class="cols"><div class="panel"><h2>Ma liste</h2><p class="sub">${myL._sample ? '<b>Exemple affiché.</b> ' : ''}${esc(RACEFR[S.race])} · ${S.units.length} unité${S.units.length > 1 ? 's' : ''} · ${S.cards.length} carte${S.cards.length > 1 ? 's' : ''}. Charge l’export JSON du builder.</p><div class="row" style="margin-bottom:10px">${planBtn('pri')}<span class="small muted">Rôles, ordre d’entrée, capacités, cibles et menaces face à l’armée adverse.</span></div>
       <div class="row"><input type="file" id="fileMe" accept=".json,application/json"></div>
       <textarea class="paste" id="pasteMe" placeholder='Ou colle ici ton lien de partage du builder, ou le contenu du fichier exporté'></textarea>
@@ -1324,6 +1328,20 @@ function renderGame(){
         <label class="fld"><span class="lbl">Unité</span><select id="addUnit">${Object.entries(DB.races[U.addRace].units).map(([k, x]) => opt(k, nm(k, x), k === U.addUnit)).join('')}</select></label>
         <label class="fld"><span class="lbl">Figurines</span><select id="addN">${(((DB.races[U.addRace].units[U.addUnit] || Object.values(DB.races[U.addRace].units)[0]).composition_options)||[{models:1}]).map(c => opt(c.models, c.models)).join('')}</select></label></div>
       <div class="row" style="margin-top:6px"><button class="btn pri" id="addOpp">Ajouter à l’armée adverse</button>${S.opp.units.length ? '<button class="btn ghost" id="clearOpp">Vider la liste adverse</button>' : ''}</div></div></div>`;
+}
+/* panneau Mission de l'onglet Partie : résumé, réglages et texte de la carte, toujours visibles */
+function missionPanelHTML(m){
+  const F = m.fr || {}, sum = (typeof MIS_SUM !== 'undefined' && MIS_SUM) ? MIS_SUM[m.scoring_model] : '';
+  const blk = (t, a, en) => a && a.length ? `<div class="misblk"><span class="lbl">${t}</span>${a.map(x => `<p class="small">${en ? esc(x) : linkify(x)}</p>`).join('')}</div>` : '';
+  const body = m.fr ? blk('Conditions de score', F.scoring) + blk('Paramètres', F.parameters) + blk('Conditions supplémentaires', F.additional || [])
+    : blk('Scoring conditions', m.scoring, 1) + blk('Mission parameters', m.parameters, 1) + blk('Additional conditions', m.additional, 1);
+  const en = blk('Mission parameters', m.parameters, 1) + blk('Scoring conditions', m.scoring, 1) + blk('Additional conditions', m.additional, 1);
+  return `<div class="panel mispanel"><h2>Mission : <span class="nolink">${esc(m.name)}</span></h2>
+    ${sum ? `<p class="missum">${esc(sum)}</p>` : ''}
+    <div class="row"><span class="pill">${LVLFR[m.level]}</span><span class="pill">Supply ${m.supply} +${m.per_round}/round</span><span class="pill">${m.game_length} rounds</span>${m.special_win_lead ? `<span class="pill warn">Victoire si +${m.special_win_lead} PV d’avance</span>` : ''}</div>
+    ${m.to_confirm ? `<div class="note warn" style="margin-top:10px"><span class="lbl">Carte incomplète</span>${m.to_confirm.map(esc).join('<br>')}</div>` : ''}
+    ${body}${m.special_win_lead ? `<div class="misblk"><span class="lbl">Victoire anticipée</span><p class="small">La partie se termine immédiatement si un joueur mène de ${m.special_win_lead} PV ou plus.</p></div>` : ''}
+    ${m.fr ? `<details class="small" style="margin-top:8px"><summary>Texte officiel (anglais)</summary><div class="kwen">${en}</div></details>` : ''}</div>`;
 }
 function missionText(m){
   const blk = (t, a, en) => a && a.length ? `<div style="margin-top:8px"><span class="lbl">${t}</span>${a.map(x => `<p class="small" style="margin:3px 0">${en ? esc(x) : linkify(x)}</p>`).join('')}</div>` : '';
