@@ -773,6 +773,10 @@ html:has(body > .backdrop),html:has(body > .pop.center),html:has(.kwsov){overflo
 /* fenêtre d'unité : Fiche et croix sur la ligne du nom */
 .tsh1 .tshbtns{display:flex;gap:8px;align-items:stretch;flex:none}
 .tsh1 .tshbtns #popClose{min-width:42px;padding:0 10px;font-size:17px;line-height:1}
+/* onglet Partie : adversaire connu seulement par sa race */
+.oppro{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 12px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.oppro .fld{flex:1 1 220px}
+.oppro .oppro-st{flex:1 1 100%;margin:0}
 </style><style>.homelnk{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:6px;border:1px solid var(--line,#d0d8e1);color:inherit;text-decoration:none;font-size:16px;line-height:1;flex:none;align-self:center}.homelnk:hover{border-color:currentColor}</style></head><body>
 
 <div class="hud">
@@ -1348,7 +1352,7 @@ function renderGame(){
       <div class="row"><input type="file" id="fileMe" accept=".json,application/json"></div>
       <textarea class="paste" id="pasteMe" placeholder='Ou colle ici ton lien de partage du builder, ou le contenu du fichier exporté'></textarea>
       <div class="row" style="margin-top:6px"><button class="btn" id="goPasteMe">Charger le texte collé</button></div></div>
-    <div class="panel"><h2>Liste adverse</h2><p class="sub">${opL && opL._sample ? '<b>Exemple affiché.</b> ' : ''}${S.opp.units.length ? esc(RACEFR[S.opp.race]) + ' · ' + S.opp.units.length + ' unité' + (S.opp.units.length > 1 ? 's' : '') + '.' : 'Aucune unité.'} Importe son export du builder, ou ajoute ses unités une par une.</p>
+    <div class="panel"><h2>Liste adverse</h2>${oppRaceOnlyHTML()}<p class="sub">${opL && opL._sample ? '<b>Exemple affiché.</b> ' : ''}${S.opp.units.length ? esc(RACEFR[S.opp.race]) + oppFacTxt() + ' · ' + S.opp.units.length + ' unité' + (S.opp.units.length > 1 ? 's' : '') + '.' : opL && opL._raceOnly ? '' : 'Aucune unité.'} Importe son export du builder, ou ajoute ses unités une par une.</p>
       <div class="row"><input type="file" id="fileOpp" accept=".json,application/json"></div>
       <textarea class="paste" id="pasteOpp" placeholder="Ou colle ici son lien de partage (envoyé depuis son builder) ou son export JSON"></textarea>
       <div class="row" style="margin-top:6px"><button class="btn" id="goPasteOpp">Charger le texte collé</button></div>
@@ -2371,7 +2375,7 @@ function renderArmies(){
         ${Object.keys(d.abilities||{}).length ? `<details><summary class="small">Capacités (${Object.keys(d.abilities).length})</summary><div class="ablist">${cardAbilities(c).map(a => regAb(c.id, a)).join('')}</div></details>` : ''}</div>`; }).join('')}</div></div>`;
     h += `<div class="units">${S.units.map(u => unitCard(u)).join('')}</div>`;
   } else {
-    if (!S.opp.units.length) h += `<div class="panel"><p class="muted">Aucune unité adverse. Ajoute-les dans l’onglet Partie (import ou une par une).</p></div>`;
+    if (!S.opp.units.length) h += `<div class="panel"><p class="muted">${oppRaceOnly() ? oppNoneTxt() : 'Aucune unité adverse. Ajoute-les dans l’onglet Partie (import ou une par une), ou choisis seulement sa race.'}</p></div>`;
     else {
       const thr = S.opp.units.filter(u => u.loc === 'table');
       if (thr.length) h += `<div class="panel"><h2>Menaces sur la table</h2><div class="tw"><table class="wp"><thead><tr><th>Unité</th><th>Charge</th><th>Tir max</th><th>Supply</th><th>Palier</th></tr></thead><tbody>${thr.map(u => { const d = udef(u), sp = d.stats.speed, rw = rangedWeapons(u), nd = nextDrop(u);
@@ -4605,7 +4609,7 @@ function tCardsHTML(){
 }
 /* Mes unités et Adversaire en cartes (partagé par Sur la table et Phase) */
 function tMineHTML(){ return `<div class="panel tpanel" id="tMine"><h2>Mes unités</h2><p class="small muted">Touche une unité : ce qu’elle peut faire maintenant. Appui long : PV et statuts.</p>${tSide(S.units, true)}</div>`; }
-function tOppHTML(){ return `<div class="panel tpanel"><h2>Adversaire</h2>${S.opp.units.length ? tSide(S.opp.units, false) : '<p class="muted small">Aucune unité adverse : ajoute sa liste dans l’onglet Partie.</p>'}</div>`; }
+function tOppHTML(){ return `<div class="panel tpanel"><h2>Adversaire</h2>${S.opp.units.length ? tSide(S.opp.units, false) : `<p class="muted small">${oppNoneTxt()}</p>`}</div>`; }
 function renderTable(){
   if (S.over) return renderOver();
   const ph = PH[S.phase], res = RES(), act = actPhase();
@@ -4623,7 +4627,7 @@ function renderTable(){
   if (act && oppTurnNow()) h += tReactions();
   h += stukovTableHTML();
   h += `<div class="panel tpanel" id="tMine"><h2>Mes unités</h2><p class="small muted">Touche une unité : ce qu’elle peut faire maintenant. Appui long : PV et statuts.</p>${tSide(S.units, true)}</div>`;
-  h += `<div class="panel tpanel"><h2>Adversaire</h2>${S.opp.units.length ? tSide(S.opp.units, false) : '<p class="muted small">Aucune unité adverse : ajoute sa liste dans l’onglet Partie.</p>'}</div>`;
+  h += `<div class="panel tpanel"><h2>Adversaire</h2>${S.opp.units.length ? tSide(S.opp.units, false) : `<p class="muted small">${oppNoneTxt()}</p>`}</div>`;
   return h;
 }
 
@@ -5781,6 +5785,46 @@ document.addEventListener('click', ev => {
   if (d.tsumput){ const e = sumByRef(d.tsumput); if (!e) return; const u = sumPut(e); closePop(); save(); render(); if (u) toast(unitName(u) + ' est sur la table.'); return; }
   if (d.tsumoff){ const u = findU(d.tsumoff); if (!u) return; sumOff(u); closePop(); save(); render(); toast(unitName(u) + ' retirée de la table.'); return; }
 });
+/* ================= adversaire : race seule (et carte de faction facultative), sans sa liste ================= */
+/* fonctions seulement : utilisées dès le premier affichage (ce fichier est chargé après renderGame) */
+function oppRaceOnly(){ return !!(S.opp.list && S.opp.list._raceOnly); }
+function oppFacKey(){ return (S.opp.list || {}).faction || ''; }
+function oppFacTxt(){ const R = DB.races[S.opp.race] || {}, k = oppFacKey(), fc = k && (R.faction_cards || {})[k]; return fc ? ' · ' + nm(k, fc) : ''; }
+function oppResTxt(){ const r = (DB.races[S.opp.race] || {}).resource; return r ? ' · ressource ' + r : ''; }
+function oppNoneTxt(){
+  if (oppRaceOnly()) return `Adversaire : ${esc(RACEFR[S.opp.race] || '')}${esc(oppFacTxt())}${esc(oppResTxt())} · liste inconnue. Saisie simple : son tour, le supply détruit au score, les marqueurs et les PV.`;
+  return 'Aucune unité adverse : ajoute sa liste dans l’onglet Partie, ou choisis seulement sa race.';
+}
+function oppRaceOnlyHTML(){
+  const ro = oppRaceOnly(), R = DB.races[S.opp.race] || {}, fk = oppFacKey();
+  const facs = Object.entries(R.faction_cards || {});
+  return `<div class="oppro"><span class="lbl">Je connais seulement sa race</span>
+    <span class="seg">${['ZERG','TERRAN','PROTOSS'].map(r => `<button type="button" data-opprace="${r}" class="${ro && S.opp.race === r ? 'on' : ''}">${RACEFR[r]}</button>`).join('')}</span>
+    ${ro ? `<label class="fld"><span class="lbl">Carte de faction (facultatif)</span><select id="selOppFaction">${opt('', 'Inconnue', !fk)}${facs.map(([k, f]) => opt(k, nm(k, f), k === fk)).join('')}</select></label>
+      <p class="small oppro-st">Adversaire : <b>${esc(RACEFR[S.opp.race] || '')}${esc(oppFacTxt())}</b>${esc(oppResTxt())} · liste inconnue${S.opp.units.length ? ` · ${S.opp.units.length} unité${S.opp.units.length > 1 ? 's' : ''} ajoutée${S.opp.units.length > 1 ? 's' : ''}` : ''}.</p>` : ''}</div>`;
+}
+function oppSetRace(race){
+  S.opp = {list:{type:'sctmg-list', race, units:[], _raceOnly:true}, race, units:[]};
+  U.addRace = race; saveU(); save(); render(); toast('Adversaire : ' + RACEFR[race] + ', liste inconnue.');
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-opprace]'); if (!t) return;
+  e.stopPropagation(); const r = t.dataset.opprace;
+  if (oppRaceOnly() && S.opp.race === r) return;
+  if (S.opp.units.length && !(S.opp.list || {})._sample){
+    openSheet(`<h3 class="fiche-t">Remplacer la liste adverse ?</h3><p>Sa liste actuelle (${S.opp.units.length} unité${S.opp.units.length > 1 ? 's' : ''}) sera retirée. Tu joueras avec sa race seulement : ${RACEFR[r]}.</p><div class="row" style="margin-top:12px"><button class="btn pri" data-oppraceok="${r}">Oui, remplacer</button><button class="btn ghost" id="popClose2">Non</button></div>`); return; }
+  oppSetRace(r);
+}, true);
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-oppraceok]'); if (!t) return;
+  e.stopPropagation(); closePop(); oppSetRace(t.dataset.oppraceok);
+}, true);
+document.addEventListener('change', e => {
+  if (!e.target || e.target.id !== 'selOppFaction') return;
+  e.stopPropagation(); if (!S.opp.list) return;
+  const k = e.target.value; if (k) S.opp.list.faction = k; else delete S.opp.list.faction;
+  save(); render(); toast(k ? 'Carte de faction adverse : ' + oppFacTxt().slice(3) + '.' : 'Carte de faction adverse inconnue.');
+}, true);
 </script>
 <script>
 /* ---------- fiche d'activation (aide de jeu) ---------- */
