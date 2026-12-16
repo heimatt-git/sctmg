@@ -742,6 +742,8 @@ html:has(body > .backdrop),html:has(body > .pop.center),html:has(.kwsov){overflo
 .sumstruct summary{cursor:pointer;list-style:revert}
 .sumstruct summary .lbl{display:inline}
 .sumhead{padding-bottom:0}
+/* liens vers la capacité et la source d'une invocation */
+.sumlnk{font-size:inherit;font-weight:600;color:inherit}
 /* supply détruit : correction au scoring */
 .dadj{border:1px solid var(--line);border-radius:6px;padding:6px 8px;margin:6px 0 8px}
 .dadj .drow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px}
@@ -2965,8 +2967,8 @@ function extrasCleanup(){
   stukovCleanup();
   S.tokens = [];
   S.units.concat(S.opp.units).filter(u => u.loc === 'table' && hasAb(u, 'TIMED_LIFE')).forEach(u => { u.loc = 'res'; u.engaged = false; statusOffTable(u); logA(unitName(u) + ' retirée (Timed Life)', 'act'); });
-  /* v24 : Point Defense Drone, retiré à la fin du round (Rapid Ingress, Faction Card Raynor's Raiders) */
-  S.units.concat(S.opp.units).filter(u => u.loc === 'table' && u.summoned && u.key === 'Point_Defense_Drone').forEach(u => { u.loc = 'res'; u.engaged = false; statusOffTable(u); logA(unitName(u) + ' retiré (Rapid Ingress : fin du round)', 'act'); });
+  /* invocations dont la capacité dit « Remove this Unit at the End of the Round » (Rapid Ingress, Griffin Support…) */
+  S.units.concat(S.opp.units).filter(u => u.loc === 'table' && u.summoned && typeof sumEorAb === 'function' && sumEorAb(u)).forEach(u => { const a = sumEorAb(u); u.loc = 'res'; u.engaged = false; statusOffTable(u); logA(unitName(u) + ' retirée (' + a.name + ' : fin du round)', 'act'); });
 }
 /* hook paiement */
 function extrasFromAbility(holder, a, entry){
@@ -5627,18 +5629,47 @@ function sumSrcAb(e){
   const up = Object.entries(d.upgrades || {}).find(([x]) => x.toUpperCase() === A); return up ? up[1] : null;
 }
 /* rappel « quand et par quoi » : capacité, source, type, phase, coût */
+/* même ligne que sumWhenTxt, avec la capacité et la source cliquables */
+function sumWhenHTML(e){
+  const k = e.f && e.f.ability, a = sumSrcAb(e), ref = esc(sumRef(e)), lnk = (attr, t) => `<button type="button" class="kwlike sumlnk" ${attr}="${ref}">${esc(t)}</button>`;
+  let ab = '', src = '';
+  if (e.f && e.f.faction_card){ const fc = DB.races[e.race].faction_cards[e.f.faction_card] || {}; ab = k ? sumNice(nm(k, (fc.abilities || {})[k])) : ''; src = lnk('data-sumsrc', 'Faction Card ' + nm(e.f.faction_card, fc)); }
+  else { const s = e.src && findU(e.src);
+    if (k && s){ const d = udef(s) || {}, A = String(k).toUpperCase(), up = Object.entries(d.upgrades || {}).find(([x]) => x.toUpperCase() === A); ab = sumNice((d.abilities || {})[k] ? nm(k, d.abilities[k]) : up ? nm(up[0], up[1]) : nm(k)); }
+    if (s) src = lnk('data-sumsrc', unitName(s)); }
+  const bits = [a && ab ? lnk('data-sumab', ab) : esc(ab), src].filter(Boolean);
+  if (a){ if (a.type) bits.push(esc(TYFR[a.type] || a.type)); if (a.phase) bits.push(esc(PHFR[a.phase] || a.phase)); const c = costTxt(a); if (c) bits.push(esc(c)); if (e.f.faction_card && a.type === 'ACTIVE') bits.push('épuise la carte'); if (a.restriction) bits.push(esc(a.restriction)); }
+  return bits.join(' · ');
+}
+/* fenêtres ouvertes par ces liens (par-dessus, avec « Retour ») */
+function sumAbSheetHTML(e){
+  const a = sumSrcAb(e), k = e.f && e.f.ability; if (!a) return '';
+  return `<div class="tsheet fiche"><h3 class="fiche-t">${esc(sumNice(nm(k, a)))}</h3><p class="small muted">Capacité qui invoque ${esc(nm(e.key, allUnitsOf(e.race)[e.key]))}</p><div class="ablist">${abHTML('_sumsrc', Object.assign({key:k}, a), {noUse:true})}</div></div>`;
+}
+function sumSrcSheetHTML(e){
+  if (e.f && e.f.faction_card){
+    const own = e.side !== 'o' && S.cards.find(c => c.key === e.f.faction_card);
+    if (own) return cardInfoHTML(own);
+    const fc = DB.races[e.race].faction_cards[e.f.faction_card] || {}, abs = Object.entries(fc.abilities || {}).map(([k, a]) => Object.assign({key:k}, a));
+    return `<div class="cardinfo"><h3>${esc(nm(e.f.faction_card, fc))}</h3><div class="row"><span class="pill">Faction</span>${e.side === 'o' ? '<span class="pill">armée adverse</span>' : ''}</div><div class="ablist">${abs.map(a => abHTML('_sumsrc', a, {noUse:true})).join('')}</div></div>`;
+  }
+  const s = e.src && findU(e.src); return s ? unitFicheHTML(s) : '';
+}
 function sumWhenTxt(e){
   const a = sumSrcAb(e), bits = [sumSrcTxt(e)];
   if (a){ if (a.type) bits.push(TYFR[a.type] || a.type); if (a.phase) bits.push(PHFR[a.phase] || a.phase); const c = costTxt(a); if (c) bits.push(c); if (e.f.faction_card && a.type === 'ACTIVE') bits.push('épuise la carte'); if (a.restriction) bits.push(a.restriction); }
   return bits.filter(Boolean).join(' · ');
 }
+/* capacité d'invocation qui retire l'unité à la fin du round (texte de la carte) */
+var SUM_EOR = /Remove this Unit at the End of the Round/i;
+function sumEorOf(e){ const a = sumSrcAb(e); return a && SUM_EOR.test(a.text || '') ? {a, name:sumNice(nm(e.f.ability, a))} : null; }
+function sumEorAb(u){ return sumEorOf(sumOfUnit(u)); }
 /* rappels : textes des cartes, sans reformulation */
 function sumNotesHTML(e){
   const d = allUnitsOf(e.race)[e.key] || {}, ab = d.abilities || {}, rows = [];
   if (ab.TIMED_LIFE) rows.push(['Timed Life', ab.TIMED_LIFE, 'retirée automatiquement au nettoyage']);
+  const eor = sumEorOf(e); if (eor) rows.push([eor.name, eor.a, 'retirée automatiquement au nettoyage']);
   if (e.key === 'Point_Defense_Drone'){
-    const fc = DB.races[e.race].faction_cards.Raynors_Raiders, ri = fc && fc.abilities && fc.abilities.RAPID_INGRESS;
-    if (ri) rows.push(['Rapid Ingress', ri, 'retiré automatiquement au nettoyage']);
     if (ab.POINT_DEFENSE_LASER) rows.push(['Point Defense Laser', ab.POINT_DEFENSE_LASER, 'quand elle se déclenche, utilise « Retirer de la table »']);
   }
   return rows.map(([n, a, x]) => `<div class="note sumnote"><span class="lbl">${esc(n)}</span>${abText(a)}${x ? `<div class="small sumx">→ ${esc(x)}</div>` : ''}</div>`).join('');
@@ -5661,7 +5692,7 @@ function tSumGroup(side){
   return `<div class="tgh">Unités invoquées <span class="muted">(${es.length})</span></div><div class="tchips">${chips}</div>`;
 }
 /* encart en haut de la fiche d'une unité invoquée présente dans la partie */
-function sumHeadHTML(u){ const e = sumOfUnit(u); return `<div class="tsec sumbox sumhead"><div class="row"><span class="sumb">Unité invoquée</span><span class="small muted">Par ${esc(sumWhenTxt(e))}</span></div></div>`; }
+function sumHeadHTML(u){ const e = sumOfUnit(u); return `<div class="tsec sumbox sumhead"><div class="row"><span class="sumb">Unité invoquée</span><span class="small muted">Par ${sumWhenHTML(e)}</span></div></div>`; }
 function sumBodyHTML(u){
   const e = sumOfUnit(u), shown = ['TIMED_LIFE', 'STRUCTURE'].concat(u.key === 'Point_Defense_Drone' ? ['POINT_DEFENSE_LASER'] : []);
   const ws = weaponsOf(u, true), ab = abilitiesOf(u).filter(a => !shown.includes(a.key));
@@ -5676,7 +5707,7 @@ function sumBoxHTML(u){
   /* armes et capacités affichées directement (sans passer par « Fiche ») ; les rappels ci-dessus ne sont pas répétés */
   const shown = ['TIMED_LIFE', 'STRUCTURE'].concat(u.key === 'Point_Defense_Drone' ? ['POINT_DEFENSE_LASER'] : []);
   const ws = weaponsOf(u, true), ab = abilitiesOf(u).filter(a => !shown.includes(a.key));
-  return `<div class="tsec sumbox"><div class="row"><span class="sumb">Unité invoquée</span><span class="small muted">Par ${esc(sumWhenTxt(e))}</span></div>${sumNotesHTML(e)}
+  return `<div class="tsec sumbox"><div class="row"><span class="sumb">Unité invoquée</span><span class="small muted">Par ${sumWhenHTML(e)}</span></div>${sumNotesHTML(e)}
     ${ws.length ? `<div class="tsh sumh">Armes</div>${weaponTable(ws)}` : ''}
     ${ab.length ? `<div class="tsh sumh">Capacités</div><div class="ablist">${ab.map(a => abHTML(u.id, Object.assign({}, a), {noUse:true})).join('')}</div>` : ''}
     ${sumStructHTML(e)}
@@ -5691,7 +5722,7 @@ function sumSheetHTML(e){
   const how = sumCanPut(e) ? `<div class="tbtns"><button class="btn pri" data-tsumput="${esc(sumRef(e))}">Mettre sur la table</button></div>`
     : `<p class="small muted">S’invoque avec la capacité ${esc(sumSrcTxt(e))} : utilise-la depuis la fiche de son unité ou de sa carte.</p>`;
   return `<div class="tsheet fiche"><div class="tsh1"><h3>${esc(nm(e.key, d))}</h3><span class="sumb">Unité invoquée</span></div>
-    <div class="small muted">${esc(sumStateTxt(u))} · Par ${esc(sumWhenTxt(e))}${e.side === 'o' ? ' · armée adverse' : ''} · ${esc((d.combat_tags || []).join(' · '))}</div>
+    <div class="small muted">${esc(sumStateTxt(u))} · Par ${sumWhenHTML(e)}${e.side === 'o' ? ' · armée adverse' : ''} · ${esc((d.combat_tags || []).join(' · '))}</div>
     <div class="tsec">${how}</div>
     <h4 class="fiche-h">Caractéristiques</h4>${statsHTML(d)}${sumNotesHTML(e)}
     <h4 class="fiche-h">Armes</h4>${weaponTable(ws)}
@@ -5742,8 +5773,10 @@ const _render0 = render;
 render = function(){ try { sumSync(); } catch (err) {} return _render0.apply(this, arguments); };
 
 document.addEventListener('click', ev => {
-  const t = ev.target.closest('[data-tsum],[data-tsumput],[data-tsumoff]'); if (!t) return;
+  const t = ev.target.closest('[data-tsum],[data-tsumput],[data-tsumoff],[data-sumab],[data-sumsrc]'); if (!t) return;
   const d = t.dataset;
+  if (d.sumab || d.sumsrc){ ev.stopPropagation(); const e = sumByRef(d.sumab || d.sumsrc); if (!e) return; const h = d.sumab ? sumAbSheetHTML(e) : sumSrcSheetHTML(e); if (!h) return;
+    if (pop){ POP.stack.push({html:h}); renderPop(); } else openSheet(h); if (pop) pop.classList.add('wide'); linkifyDOM(pop); return; }
   if (d.tsum){ const e = sumByRef(d.tsum); if (!e) return; openSheet(sumSheetHTML(e)); if (pop) pop.classList.add('wide', 'tpop'); linkifyDOM(pop); return; }
   if (d.tsumput){ const e = sumByRef(d.tsumput); if (!e) return; const u = sumPut(e); closePop(); save(); render(); if (u) toast(unitName(u) + ' est sur la table.'); return; }
   if (d.tsumoff){ const u = findU(d.tsumoff); if (!u) return; sumOff(u); closePop(); save(); render(); toast(unitName(u) + ' retirée de la table.'); return; }
