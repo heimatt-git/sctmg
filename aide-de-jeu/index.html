@@ -738,6 +738,10 @@ html:has(body > .backdrop),html:has(body > .pop.center),html:has(.kwsov){overflo
 .sumbox .sumh{margin-top:10px}
 .tchip .sumw{display:block;margin-top:3px;font-size:.85em;opacity:.9}
 .actopen h2.acth{display:flex;justify-content:space-between;align-items:center;gap:8px}.actopen h2.acth .actfb .btn{text-transform:none;letter-spacing:0}
+/* règle Structure repliée */
+.sumstruct summary{cursor:pointer;list-style:revert}
+.sumstruct summary .lbl{display:inline}
+.sumhead{padding-bottom:0}
 /* supply détruit : correction au scoring */
 .dadj{border:1px solid var(--line);border-radius:6px;padding:6px 8px;margin:6px 0 8px}
 .dadj .drow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px}
@@ -4722,7 +4726,7 @@ function actFinish(auto){
   if (auto) setTimeout(() => toast(unitName(u) + ' : activation terminée, plus de capacité utilisable après l’action.' + (S.oppTurn ? ' Tour adverse.' : '')), 60);
 }
 /* ---- fiche d'activation (fenêtre du bas) ---- */
-function tStateHTML(u){
+function tStateHTML(u, part){
   const d = udef(u), cap = tCap(u), left = Math.max(0, cap - u.dmg);
   const pips = Array.from({length:cap}, (_, i) => `<i class="${i < left ? 'on' : ''}"></i>`).join('');
   const sts = [];
@@ -4735,14 +4739,15 @@ function tStateHTML(u){
     if (shieldOf(u)) sts.push(['shield', 'Shielded', isShielded(u)]);
     if (infestable(u)) sts.push(['inf', 'Infestation', isInf(u)]);
   }
-  return `<div class="tsec"><div class="tsh">PV et pertes</div>
+  const pvH = `<div class="tsec"><div class="tsh">PV et pertes</div>
     ${u.loc === 'dead' ? '<p class="muted small">Unité détruite.</p>' : `<div class="tpv"><span class="tpvl">Figurine en cours : <b class="mono">${left}</b> / ${cap} PV${u.alive === u.start && shieldOf(u) && !u.shLost ? ` <span class="small muted">(dont ${shieldOf(u)} de bouclier)</span>` : ''}</span><span class="tpips">${pips}</span></div>
     <div class="tbtns"><button class="btn pri" data-twound="${u.id}|1">−1 PV</button><button class="btn" data-twound="${u.id}|-1">+1 PV</button></div>`}
     <div class="tpv"><span class="tpvl">Figurines : <b class="mono">${u.alive}</b> / ${u.start} · supply ${curSup(u)}</span></div>
     <div class="tbtns"><button class="btn" data-tfig="${u.id}|-1" ${u.alive ? '' : 'disabled'}>−1 figurine</button><button class="btn ghost" data-tfig="${u.id}|1" ${u.alive < u.start ? '' : 'disabled'}>+1 figurine</button></div>
     <p class="small muted" style="margin:4px 0 0">−1 PV retire la figurine toute seule quand ses PV tombent à 0.</p></div>
-    ${isInf(u) ? `<div class="note warn tsec"><span class="lbl">INFESTATION</span><ul style="margin:4px 0 0;padding-left:16px">${infLines(u).map(l => '<li>' + esc(l) + '</li>').join('')}</ul></div>` : ''}
-    ${sts.length ? `<div class="tsec"><div class="tsh">Statuts <span class="small muted">(touche pour activer ou retirer)</span></div><div class="tsts">${sts.map(([k, l, on]) => `<button class="tst ${on ? 'on' : ''}" data-tst="${u.id}|${k}" aria-pressed="${on}">${on ? '✓ ' : ''}${l}</button>`).join('')}</div></div>` : ''}`;
+    ${isInf(u) ? `<div class="note warn tsec"><span class="lbl">INFESTATION</span><ul style="margin:4px 0 0;padding-left:16px">${infLines(u).map(l => '<li>' + esc(l) + '</li>').join('')}</ul></div>` : ''}`;
+  const stH = `${sts.length ? `<div class="tsec"><div class="tsh">Statuts <span class="small muted">(touche pour activer ou retirer)</span></div><div class="tsts">${sts.map(([k, l, on]) => `<button class="tst ${on ? 'on' : ''}" data-tst="${u.id}|${k}" aria-pressed="${on}">${on ? '✓ ' : ''}${l}</button>`).join('')}</div></div>` : ''}`;
+  return part === 'pv' ? pvH : part === 'sts' ? stH : pvH + stH;
 }
 function tActionsHTML(u){
   const A = simpleActions(u), notes = []; let sab = false;
@@ -4771,7 +4776,7 @@ function tsheetHTML(u){
   const d = udef(u), ph = tPh(), mine = u.side !== 'o', act = actPhase();
   const tags = tTags(u);
   let h = `<div class="tsheet"><div class="tsh1"><h3>${esc(unitName(u))}</h3><button class="btn small" data-tfiche="${u.id}">Fiche</button></div>
-    <div class="small muted">${u.loc === 'res' ? 'En réserve' : u.loc === 'dead' ? 'Détruite' : 'Sur la table'} · ${act ? esc(PH[S.phase].t) : esc(PH[S.phase].t)}${mine ? '' : ' · armée adverse'}${tags.length ? ' · ' + tags.join(' · ') : ''}</div>${u.summoned ? sumBoxHTML(u) : ''}
+    <div class="small muted">${u.loc === 'res' ? 'En réserve' : u.loc === 'dead' ? 'Détruite' : 'Sur la table'} · ${act ? esc(PH[S.phase].t) : esc(PH[S.phase].t)}${mine ? '' : ' · armée adverse'}${tags.length ? ' · ' + tags.join(' · ') : ''}</div>${u.summoned ? '__SUMBOX__' : ''}
     <div class="tstats">${[['Speed', d.stats.speed == null ? '–' : (d.stats.speed_last_model ? d.stats.speed + '/' + d.stats.speed_last_model : d.stats.speed) + '"'], ['Armure', d.stats.armour], ['Evade', d.stats.evade], ['PV', d.stats.hp + (d.stats.shield ? '+' + d.stats.shield : '')], ['Taille', effSize(u)]].map(([l, v]) => `<span><i>${l}</i>${esc(v)}</span>`).join('')}</div>`;
   if (mine && u.loc !== 'dead'){
     if (S.actOpen && S.actOpen.uid === u.id){ h += actOpenHTML(true); }
@@ -4799,10 +4804,10 @@ function tsheetHTML(u){
         ${ph === 'COMBAT' ? tWeaponsHTML(u, 'combat') : ''}<div class="tsec"><div class="tsh">② Action</div>${tActionsHTML(u)}</div>
         ${pas.length ? `<details class="tsec tafter" ${pas.length <= 2 ? 'open' : ''}><summary class="tsh">③ À retenir pendant et après (${pas.length})</summary>${pas.map(a => tAbRow(u.id, a, null, true)).join('')}</details>` : ''}`;
       h += `<details class="tsec tstfold"><summary class="tsh">PV et statuts <span class="small muted">${tPvSummary(u)}</span></summary>${tStateHTML(u)}</details>`;
-      return tSheetEnd(u, h);
+      return tSheetEnd(u, h.replace('__SUMBOX__', u.summoned ? sumBoxHTML(u) : ''));
     } else if (act && tElig(u)){
       h += `<div class="tsec tdone"><span>✓ Déjà activée cette phase.</span><button class="btn ghost small" data-tunact="${u.id}">Annuler son activation</button></div>`;
-    } else if (act){
+    } else if (act && !u.summoned){
       h += `<p class="small muted tsec">${u.loc === 'res' ? 'En réserve : rien à faire dans cette phase.' : ph === 'COMBAT' ? 'Non engagée (ou volante) : pas de combat.' : 'Rien à faire dans cette phase.'}</p>`;
     }
   }
@@ -4812,6 +4817,11 @@ function tPvSummary(u){ const cap = tCap(u); return u.loc === 'dead' ? 'détruit
 function tSheetEnd(u, h){
   const ph = tPh(), mine = u.side !== 'o';
   const st = h.includes('__STATE__'); h = h.replace('__STATE__', '');
+  /* invocation : en-tête, caractéristiques, PV, puis notes, armes, capacités, Structure repliée, statuts */
+  if (u.summoned && h.includes('__SUMBOX__')){
+    if (st){ h = h.replace('__SUMBOX__', sumHeadHTML(u)) + tStateHTML(u, 'pv') + sumBodyHTML(u) + tStateHTML(u, 'sts'); return h + '</div>'; }
+    h = h.replace('__SUMBOX__', sumBoxHTML(u));
+  }
   if (!mine && !u.summoned && u.loc === 'res' && ph === 'MOVEMENT') h += `<div class="tsec"><button class="btn pri" data-toppdep="${u.id}">Il entre en jeu</button></div>`;
   if (st) h += tStateHTML(u);
   const always = u.summoned ? [] : abilitiesOf(u).filter(a => a.type === 'PASSIVE' && a.phase === 'ANY');   /* v24 : déjà dans l'encart « Unité invoquée » */
@@ -5631,8 +5641,12 @@ function sumNotesHTML(e){
     if (ri) rows.push(['Rapid Ingress', ri, 'retiré automatiquement au nettoyage']);
     if (ab.POINT_DEFENSE_LASER) rows.push(['Point Defense Laser', ab.POINT_DEFENSE_LASER, 'quand elle se déclenche, utilise « Retirer de la table »']);
   }
-  if (ab.STRUCTURE) rows.push(['Structure', ab.STRUCTURE, '']);
   return rows.map(([n, a, x]) => `<div class="note sumnote"><span class="lbl">${esc(n)}</span>${abText(a)}${x ? `<div class="small sumx">→ ${esc(x)}</div>` : ''}</div>`).join('');
+}
+/* règle Structure : repliée par défaut */
+function sumStructHTML(e){
+  const d = allUnitsOf(e.race)[e.key] || {}, a = (d.abilities || {}).STRUCTURE;
+  return a ? `<details class="note sumnote sumstruct"><summary><span class="lbl">Règle Structure</span></summary>${abText(a)}</details>` : '';
 }
 function sumStateTxt(u){ return !u ? 'Pas invoquée' : u.loc === 'table' ? 'Sur la table' : u.loc === 'dead' ? 'Détruite' : 'Retirée'; }
 
@@ -5647,6 +5661,16 @@ function tSumGroup(side){
   return `<div class="tgh">Unités invoquées <span class="muted">(${es.length})</span></div><div class="tchips">${chips}</div>`;
 }
 /* encart en haut de la fiche d'une unité invoquée présente dans la partie */
+function sumHeadHTML(u){ const e = sumOfUnit(u); return `<div class="tsec sumbox sumhead"><div class="row"><span class="sumb">Unité invoquée</span><span class="small muted">Par ${esc(sumWhenTxt(e))}</span></div></div>`; }
+function sumBodyHTML(u){
+  const e = sumOfUnit(u), shown = ['TIMED_LIFE', 'STRUCTURE'].concat(u.key === 'Point_Defense_Drone' ? ['POINT_DEFENSE_LASER'] : []);
+  const ws = weaponsOf(u, true), ab = abilitiesOf(u).filter(a => !shown.includes(a.key));
+  return `<div class="tsec sumbox sumbody">${sumNotesHTML(e)}
+    ${ws.length ? `<div class="tsh sumh">Armes</div>${weaponTable(ws)}` : ''}
+    ${ab.length ? `<div class="tsh sumh">Capacités</div><div class="ablist">${ab.map(a => abHTML(u.id, Object.assign({}, a), {noUse:true})).join('')}</div>` : ''}
+    ${sumStructHTML(e)}
+    ${u.loc === 'table' ? `<div class="tbtns"><button class="btn" data-tsumoff="${esc(u.id)}">Retirer de la table</button></div>` : (sumCanPut(e) ? `<div class="tbtns"><button class="btn pri" data-tsumput="${esc(sumRef(e))}">Mettre sur la table</button></div>` : '')}</div>`;
+}
 function sumBoxHTML(u){
   const e = sumOfUnit(u);
   /* armes et capacités affichées directement (sans passer par « Fiche ») ; les rappels ci-dessus ne sont pas répétés */
@@ -5655,21 +5679,23 @@ function sumBoxHTML(u){
   return `<div class="tsec sumbox"><div class="row"><span class="sumb">Unité invoquée</span><span class="small muted">Par ${esc(sumWhenTxt(e))}</span></div>${sumNotesHTML(e)}
     ${ws.length ? `<div class="tsh sumh">Armes</div>${weaponTable(ws)}` : ''}
     ${ab.length ? `<div class="tsh sumh">Capacités</div><div class="ablist">${ab.map(a => abHTML(u.id, Object.assign({}, a), {noUse:true})).join('')}</div>` : ''}
+    ${sumStructHTML(e)}
     ${u.loc === 'table' ? `<div class="tbtns"><button class="btn" data-tsumoff="${esc(u.id)}">Retirer de la table</button></div>` : (sumCanPut(e) ? `<div class="tbtns"><button class="btn pri" data-tsumput="${esc(sumRef(e))}">Mettre sur la table</button></div>` : '')}</div>`;
 }
 /* fiche d'une invocation pas (ou plus) sur la table */
 function sumSheetHTML(e){
   const d = allUnitsOf(e.race)[e.key], u = sumUnit(e), n = (e.f && e.f.models_needed) || 1;
   const p = u || {id:'_sum_' + e.key, side:e.side, race:e.race, key:e.key, start:n, alive:n, upgrades:[], loc:'res', dmg:0, act:{}, summoned:true};
-  const ws = weaponsOf(p, true), ab = abilitiesOf(p);
+  const shown = ['TIMED_LIFE', 'STRUCTURE'].concat(e.key === 'Point_Defense_Drone' ? ['POINT_DEFENSE_LASER'] : []);
+  const ws = weaponsOf(p, true), ab = abilitiesOf(p).filter(a => !shown.includes(a.key));
   const how = sumCanPut(e) ? `<div class="tbtns"><button class="btn pri" data-tsumput="${esc(sumRef(e))}">Mettre sur la table</button></div>`
     : `<p class="small muted">S’invoque avec la capacité ${esc(sumSrcTxt(e))} : utilise-la depuis la fiche de son unité ou de sa carte.</p>`;
   return `<div class="tsheet fiche"><div class="tsh1"><h3>${esc(nm(e.key, d))}</h3><span class="sumb">Unité invoquée</span></div>
     <div class="small muted">${esc(sumStateTxt(u))} · Par ${esc(sumWhenTxt(e))}${e.side === 'o' ? ' · armée adverse' : ''} · ${esc((d.combat_tags || []).join(' · '))}</div>
-    <div class="tsec">${how}</div>${sumNotesHTML(e)}
-    <h4 class="fiche-h">Caractéristiques</h4>${statsHTML(d)}
+    <div class="tsec">${how}</div>
+    <h4 class="fiche-h">Caractéristiques</h4>${statsHTML(d)}${sumNotesHTML(e)}
     <h4 class="fiche-h">Armes</h4>${weaponTable(ws)}
-    <h4 class="fiche-h">Capacités (${ab.length})</h4><div class="ablist">${ab.map(a => abHTML(p.id, Object.assign({}, a), {noUse:true})).join('') || '<p class="muted">Aucune capacité.</p>'}</div></div>`;
+    <h4 class="fiche-h">Capacités (${ab.length})</h4><div class="ablist">${ab.map(a => abHTML(p.id, Object.assign({}, a), {noUse:true})).join('') || '<p class="muted">Aucune capacité.</p>'}</div>${sumStructHTML(e)}</div>`;
 }
 /* mettre sur la table / retirer */
 function sumPut(e){
