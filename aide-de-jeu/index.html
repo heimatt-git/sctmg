@@ -764,6 +764,9 @@ html:has(body > .backdrop),html:has(body > .pop.center),html:has(.kwsov){overflo
 .tugtxt>span{text-align:center;min-width:0}
 .tugtxt .win{color:var(--warn);font-weight:700}
 :root[data-big] .tugtxt{font-size:13px}
+/* fenêtre d'unité : Fiche et croix sur la ligne du nom */
+.tsh1 .tshbtns{display:flex;gap:8px;align-items:stretch;flex:none}
+.tsh1 .tshbtns #popClose{min-width:42px;padding:0 10px;font-size:17px;line-height:1}
 </style><style>.homelnk{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:6px;border:1px solid var(--line,#d0d8e1);color:inherit;text-decoration:none;font-size:16px;line-height:1;flex:none;align-self:center}.homelnk:hover{border-color:currentColor}</style></head><body>
 
 <div class="hud">
@@ -1151,6 +1154,10 @@ function renderPop(){
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Règle ' + top.m);
   el.innerHTML = `<div class="poptools">${POP.stack.length > 1 ? '<button class="btn ghost small" id="popBack">← Retour</button>' : '<span></span>'}<button class="btn ghost small" id="popClose" aria-label="Fermer">✕</button></div>
     <div class="popbody">${top.html || kwPanelHTML(top.m, top.key)}</div>`;
+  /* fiche d'unité sans « Retour » : la croix rejoint la ligne du nom (pas de ligne vide en haut) */
+  const th = POP.stack.length > 1 ? null : el.querySelector('.popbody .tsh1');
+  if (th){ const tools = el.querySelector('.poptools'), x = el.querySelector('#popClose'), g = document.createElement('span'); g.className = 'tshbtns';
+    [...th.children].slice(1).forEach(c => g.appendChild(c)); x.classList.remove('small'); g.appendChild(x); th.appendChild(g); tools.remove(); }
   if (isPhone()){ const bd = document.createElement('div'); bd.className = 'backdrop'; bd.id = 'popBd'; document.body.appendChild(bd); }
   document.body.appendChild(el); pop = el;
   if (!isPhone() && POP.anchor && document.body.contains(POP.anchor) && !top.html){
