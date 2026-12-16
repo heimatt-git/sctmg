@@ -749,6 +749,21 @@ html:has(body > .backdrop),html:has(body > .pop.center),html:has(.kwsov){overflo
 .mispanel .missum{margin:0 0 8px;font-weight:600}
 .mispanel .misblk{margin-top:10px}
 .mispanel .misblk p{margin:3px 0}
+/* bandeau replié : barre de score (tir à la corde) */
+.hudline .tug{flex:1 1 100%;display:block;min-width:0}
+.tugbar{display:flex;gap:3px;align-items:center;position:relative}
+.tugbar i{flex:1;height:6px;border-radius:2px;background:color-mix(in srgb,var(--muted) 30%,transparent)}
+.tugbar i.mid{margin-left:5px}
+.tugbar::after{content:"";position:absolute;left:50%;top:-3px;width:2px;height:12px;background:var(--muted)}
+.tugbar i.r{background:var(--red)}
+.tugbar i.b{background:var(--blue)}
+.tugtxt{display:flex;justify-content:space-between;align-items:baseline;gap:6px;font-size:11px;margin-top:4px;color:var(--muted)}
+.tugtxt b{font-family:inherit;font-weight:700;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
+.tugtxt b.r{color:var(--red)}
+.tugtxt b.b{color:var(--blue)}
+.tugtxt>span{text-align:center;min-width:0}
+.tugtxt .win{color:var(--warn);font-weight:700}
+:root[data-big] .tugtxt{font-size:13px}
 </style><style>.homelnk{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:6px;border:1px solid var(--line,#d0d8e1);color:inherit;text-decoration:none;font-size:16px;line-height:1;flex:none;align-self:center}.homelnk:hover{border-color:currentColor}</style></head><body>
 
 <div class="hud">
@@ -4887,6 +4902,27 @@ let toastT;
 function toast(m){ let t = $('.toast'); if (!t){ t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role','status'); document.body.appendChild(t); } t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2000); }
 const TABS = [['game','Partie','◎'],['phase','Phase','▶'],['army','Armées','▦'],['attack','Attaque','✶'],['rules','Règles','§'],['log','Bilan','≡']];
 
+/* barre de score (bandeau replié) : Rouge à gauche, Bleu à droite, remplie depuis le centre vers le joueur qui mène */
+function tugTxt(){
+  const N = mission().special_win_lead, d = S.vp.me - S.vp.opp, a = Math.abs(d);
+  const last = S.round >= lastRound() ? ' · dernier round' : '';
+  if (!N) return (d ? (d > 0 ? 'Tu mènes de ' + a : 'L’adversaire mène de ' + a) : 'Égalité') + ' · seuil à confirmer' + last;
+  if (!d) return 'Égalité' + last;
+  const who = d > 0 ? 'Tu mènes de ' : 'L’adversaire mène de ';
+  if (a >= N) return 'Victoire anticipée atteinte · ' + (d > 0 ? 'tu mènes de ' : 'l’adversaire mène de ') + a;
+  return who + a + ' · victoire à +' + N + ' (encore ' + (N - a) + ')' + last;
+}
+function tugHTML(){
+  const N = mission().special_win_lead, n = N || 10, d = S.vp.me - S.vp.opp, meRed = myCol() === 'RED';
+  const left = meRed ? d : -d;  /* avance du joueur Rouge */
+  const segs = Array.from({length:2 * n}, (_, i) => {
+    const L = i < n, dist = L ? n - i : i - n + 1;
+    const on = N && ((L && left > 0 && dist <= left) || (!L && left < 0 && dist <= -left));
+    return `<i class="${on ? (L ? 'r' : 'b') : ''}${i === n ? ' mid' : ''}"></i>`; }).join('');
+  const lab = (red) => (red === meRed ? 'Toi ' + S.vp.me : 'Adv. ' + S.vp.opp);
+  const win = N && Math.abs(d) >= N;
+  return `<span class="tug" aria-hidden="true"><span class="tugbar">${segs}</span><span class="tugtxt"><b class="r">${lab(true)}</b><span class="${win ? 'win' : ''}">${esc(tugTxt())}</span><b class="b">${lab(false)}</b></span></span>`;
+}
 function renderHud(){
   const c = RACECOL[S.race] || RACECOL.TERRAN, root = document.documentElement, th = root.getAttribute('data-theme');
   const dark = th === 'dark' || (th !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
@@ -4906,8 +4942,8 @@ function renderHud(){
   $('#nextBtn').textContent = S.over ? 'Partie terminée' : S.phase === 4 ? (S.round >= lastRound() ? 'Fin de partie' : 'Round suivant →') : 'Phase suivante →';
   $('#nextBtn').disabled = !!S.over; $('#nextBtn').title = $('#nextBtn').textContent; $('#nextBtn').setAttribute('aria-label', $('#nextBtn').textContent);
   const hl = $('#hudLine'); if (hl){ const pv = PH[S.phase];
-    hl.innerHTML = `<span><b>R${S.round}</b> · <span class="phpill ph${S.phase}">${esc(pv.t)}</span></span><span class="hl-sup">Supply <b>${fmtSup(avail(S.units))}</b>/${fmtSup(pool())}</span><span class="hl-cp">${esc(RES())} <b>${readyRes()}</b></span><span>PV <b>${S.vp.me}–${S.vp.opp}</b></span><span class="hl-ar" aria-hidden="true">${U.hudOpen ? '▴' : '▾'}</span>`;
-    hl.setAttribute('aria-expanded', U.hudOpen ? 'true' : 'false'); hl.setAttribute('aria-label', 'Résumé de la partie, toucher pour ' + (U.hudOpen ? 'replier' : 'afficher le détail')); }
+    hl.innerHTML = `<span><b>R${S.round}</b> · <span class="phpill ph${S.phase}">${esc(pv.t)}</span></span><span class="hl-sup">Supply <b>${fmtSup(avail(S.units))}</b>/${fmtSup(pool())}</span><span class="hl-cp">${esc(RES())} <b>${readyRes()}</b></span><span class="hl-ar" aria-hidden="true">${U.hudOpen ? '▴' : '▾'}</span>${tugHTML()}`;
+    hl.setAttribute('aria-expanded', U.hudOpen ? 'true' : 'false'); hl.setAttribute('aria-label', 'Résumé de la partie. PV : toi ' + S.vp.me + ', adversaire ' + S.vp.opp + '. ' + tugTxt() + '. Toucher pour ' + (U.hudOpen ? 'replier' : 'afficher le détail')); }
   $('.hud').classList.toggle('open', !!U.hudOpen); $('.hud').dataset.ph = S.phase;
   const bb = $('#bigBtn'); if (bb){ bb.setAttribute('aria-pressed', U.big ? 'true' : 'false'); bb.textContent = U.big ? 'Texte −' : 'Texte +'; bb.title = U.big ? 'Texte normal' : 'Agrandir le texte'; }
   const wb = $('#wakeBtn'); if (wb){ wb.setAttribute('aria-pressed', U.wake === false ? 'false' : 'true'); wb.textContent = U.wake === false ? 'Veille auto' : 'Écran allumé'; }
