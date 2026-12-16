@@ -778,6 +778,9 @@ html:has(body > .backdrop),html:has(body > .pop.center),html:has(.kwsov){overflo
 .oppro{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 12px;padding-bottom:12px;border-bottom:1px solid var(--line)}
 .oppro .fld{flex:1 1 220px}
 .oppro .oppro-st{flex:1 1 100%;margin:0}
+/* onglet Partie : « Commencer une nouvelle partie » ressort avant la partie */
+.btn.ngo{background:var(--warn);border:1px solid var(--warn);color:#fff;font-weight:700}
+:root[data-skin="terran"] .btn.ngo{background:linear-gradient(180deg,#ffc35c 0%,#f0a020 100%);border:1px solid #ffd27a;color:#1d1204;font-weight:700;box-shadow:0 0 12px rgba(255,178,59,.55);text-shadow:none}
 </style><style>.homelnk{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:6px;border:1px solid var(--line,#d0d8e1);color:inherit;text-decoration:none;font-size:16px;line-height:1;flex:none;align-self:center}.homelnk:hover{border-color:currentColor}</style></head><body>
 
 <div class="hud">
@@ -1335,6 +1338,11 @@ function mapSVG(opts={}){
   return `<div class="mapbox"><svg viewBox="0 0 ${vw} ${vh}" role="img" aria-label="Plan de table ${esc(d.name)}">${g}</svg></div>`;
 }
 
+/* partie lancée : quelque chose a été joué (round 2+, phase passée, activation, capacité, PV) */
+function gameStarted(){
+  return S.round > 1 || S.phase > 0 || (S.spent || []).length > 0 || Object.keys(S.used || {}).length > 0 || S.vp.me > 0 || S.vp.opp > 0
+    || S.units.concat(S.opp.units).some(u => Object.keys(u.act || {}).length > 0);
+}
 function renderGame(){
   const m = mission(), d = deploy();
   const lvl = m.level;
@@ -1345,7 +1353,7 @@ function renderGame(){
     <div class="row" style="margin-top:10px"><span class="lbl">Ta couleur</span><span class="seg">${['RED','BLUE'].map(c => `<button data-colour="${c}" class="${S.setup.colour === c ? 'on' : ''}">${COLFR[c]}</button>`).join('')}</span>
       <span class="pill">${LVLFR[lvl]}</span><span class="pill">Supply ${m.supply} +${m.per_round}/round</span><span class="pill">${m.game_length} rounds</span>${m.special_win_lead ? `<span class="pill warn">Victoire si +${m.special_win_lead} PV d’avance</span>` : '<span class="pill bad">Seuil de victoire anticipée à confirmer</span>'}</div>
     ${m.to_confirm ? `<div class="note warn" style="margin-top:10px"><span class="lbl">Carte incomplète</span>${m.to_confirm.map(esc).join('<br>')}</div>` : ''}
-    <div class="row" style="margin-top:12px"><button class="btn pri" id="newGameSetup">Commencer une nouvelle partie avec ces réglages</button></div>
+    <div class="row" style="margin-top:12px">${gameStarted() ? '<button class="btn ghost" id="newGameSetup">Recommencer une nouvelle partie avec ces réglages</button>' : '<button class="btn ngo" id="newGameSetup">Commencer une nouvelle partie avec ces réglages</button>'}</div>
     <div class="row" style="margin-top:10px"><button class="btn" id="saveGame">Sauvegarder la partie</button><label class="btn" style="cursor:pointer">Reprendre une partie<input type="file" id="fileGame" accept=".json,application/json" hidden></label><span class="small muted">Pour la continuer sur un autre appareil ou un autre jour.</span></div>
     <div id="ngConfirm" hidden class="note warn" style="margin-top:8px">Le round, les PV, le journal et l’état des unités repartent à zéro. <button class="btn" id="ngYes">Oui, commencer</button> <button class="btn ghost" id="ngNo">Non</button></div></div>
   <div class="colstack">${missionPanelHTML(m)}<div class="panel"><h2>${esc(d.name)}</h2><p class="sub">Tu es <b>${COLFR[myCol()]}</b>. Bandes colorées : Entry Edges et Zone of Influence (6"). Marqueurs 1 et 3 rouges, 2 et 4 bleus, 5 neutre. Pointillés : marqueur désactivé.</p>${mapSVG()}</div></div></div>
