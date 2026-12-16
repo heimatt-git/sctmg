@@ -744,6 +744,7 @@ html:has(body > .backdrop),html:has(body > .pop.center),html:has(.kwsov){overflo
 .sumhead{padding-bottom:0}
 /* liens vers la capacité et la source d'une invocation */
 .sumlnk{font-size:inherit;font-weight:600;color:inherit}
+.sumhow{margin:8px 0 4px;color:var(--muted)}
 /* supply détruit : correction au scoring */
 .dadj{border:1px solid var(--line);border-radius:6px;padding:6px 8px;margin:6px 0 8px}
 .dadj .drow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px}
@@ -1282,7 +1283,7 @@ function refund(id){
   (e.red || []).forEach(rk => { const [h, k] = rk.split('|'); delete S.used[h + ':' + k]; });
   const k = e.holder + ':' + e.key; if (S.used[k]){ S.used[k].n--; if (S.used[k].n <= 0) delete S.used[k]; }
   if (e.bur){ const bu = findU(e.bur.uid); if (bu) Object.assign(bu, e.bur.prev); }
-  if (e.tok) delTok(e.tok); if (e.sum) undoSummon(e); if (e.worm && S.worm) delete S.worm.me; if (e.turret && S.turret) delete S.turret.me; if (e.pylon && S.pylon) delete S.pylon.me;
+  if (e.tok) delTok(e.tok); if (e.sum) undoSummon(e); if (e.msum && typeof sumUndoAbility === 'function') sumUndoAbility(e); if (e.worm && S.worm) delete S.worm.me; if (e.turret && S.turret) delete S.turret.me; if (e.pylon && S.pylon) delete S.pylon.me;
   S.spent.splice(i, 1); logA('Annulé : ' + e.name + (e.who ? ' (' + e.who + ')' : ''), 'ab'); save();
 }
 function ledgerHTML(){
@@ -2981,6 +2982,7 @@ function extrasFromAbility(holder, a, entry){
   if (a.card && upK(a.key) === 'PROXY_PYLON'){ pylonSet('me', true); entry.pylon = true; return 'Tal’darim Pylon posé : dès le round suivant, son socle sert d’Entry Edge pour une unité Ground par round (Warp Conduit).'; }
   if (a.card && upK(a.key) === 'OMEGA_NETWORK'){ wormSet('me', true); entry.worm = true; return 'Omega Worm posé : dès le round suivant, son socle sert d’Entry Edge (2 de supply par round), de source de Creep et de Detection.'; }
   if (a.card && DEP_IND[a.key]) return depIndAdd(holder, a, entry);
+  if (typeof sumFromAbility === 'function'){ const m = sumFromAbility(holder, a, entry); if (m) return m; }
   const u = findU(holder); if (!u) return null;
   if (TOK[a.key]){ entry.tok = addTok(u.id, TOK[a.key]); return null; }
   if (SUM[a.key]){ const r = summon(u, SUM[a.key]); if (r){ entry.sum = r; return 'Invoquée : ' + unitName(findU(r.uid)) + ' (pas activable cette phase ; ensuite, juste après ' + unitName(u) + ')' + (['HOLO_DECOY','SCARAB','Solarite_Scarab','Phasing_Scarab'].includes(a.key) ? '. Elle peut faire un Move tout de suite.' : '.'); } }
@@ -4796,7 +4798,9 @@ function tsheetHTML(u){
         seen[k] = cards.length; cards.push([c.id, a, st]); }));
       const pas = ab.filter(a => (a.type === 'PASSIVE' && a.phase === ph) || (a.type === 'REACTION' && (a.phase === ph || a.phase === 'ANY')));
       const okOwn = pre.filter(a => tAbState(u.id, a) === 'ok'), koOwn = pre.filter(a => tAbState(u.id, a) !== 'ok');
-      const onU = cards.filter(([c, a]) => tOnActive(a)), gen = cards.filter(([c, a]) => !tOnActive(a));
+      /* capacités de carte qui invoquent (Griffin Support, Rapid Ingress…) : visibles dans ① comme celles qui touchent l'unité active */
+      const shown1 = a => tOnActive(a) || (typeof sumAbMakes === 'function' && sumAbMakes(a));
+      const onU = cards.filter(([c, a]) => shown1(a)), gen = cards.filter(([c, a]) => !shown1(a));
       const okCard = onU.filter(([c, a, st]) => st === 'ok' && tCardFor(u, a));
       const koCard = onU.filter(([c, a, st]) => (st === 'poor' || st === 'blk') && tCardFor(u, a));
       const other = gen.filter(([c, a, st]) => (st === 'ok' || st === 'blk') && tCardFor(u, a));
@@ -5683,6 +5687,38 @@ function sumStructHTML(e){
   const d = allUnitsOf(e.race)[e.key] || {}, a = (d.abilities || {}).STRUCTURE;
   return a ? `<details class="note sumnote sumstruct"><summary><span class="lbl">Règle Structure</span></summary>${abText(a)}</details>` : '';
 }
+/* invocation « à la main » : utiliser sa capacité la pose ; le bouton ne sert plus qu'à corriger */
+function sumHowTxt(e){
+  const a = sumSrcAb(e), k = e.f && e.f.ability, n = a ? sumNice(nm(k, a)) : '', ph = a && a.phase ? (PHFR[a.phase] || a.phase) : 'Mouvement';
+  if (!n) return '';
+  if (e.f.faction_card) return `Pour l’invoquer : active une unité en phase de ${ph}, puis « ${n} » → Utiliser (dans ① Avant d’agir).`;
+  const s = e.src && findU(e.src);
+  return `Pour l’invoquer : active ${s ? unitName(s) : 'son unité'} en phase de ${ph}, puis « ${n} » → Payer.`;
+}
+function sumPutBtnHTML(e){
+  if (!sumCanPut(e)) return '';
+  if (e.side === 'o') return `<div class="tbtns"><button class="btn pri" data-tsumput="${esc(sumRef(e))}">Mettre sur la table</button></div>`;
+  const how = sumHowTxt(e);
+  return `${how ? `<p class="small sumhow">${esc(how)}</p>` : ''}<div class="tbtns"><button class="btn ghost" data-tsumput="${esc(sumRef(e))}">Poser sans payer (correction)</button></div>`;
+}
+/* utiliser la capacité (paiement) pose l'invocation manuelle correspondante */
+function sumMatch(holder, a){
+  const K = String(a.key || '').toUpperCase();
+  return sumCatalog('me').find(x => sumManual(x.key) && x.f && String(x.f.ability || '').toUpperCase() === K && (a.card ? !!x.f.faction_card : x.src === holder));
+}
+function sumAbMakes(a){ const K = String(a.key || '').toUpperCase(); return sumCatalog('me').some(x => x.f && x.f.faction_card && String(x.f.ability || '').toUpperCase() === K); }
+function sumFromAbility(holder, a, entry){
+  const e = sumMatch(holder, a); if (!e) return null;
+  const pu = sumUnit(e), prev = pu ? JSON.parse(JSON.stringify(pu)) : null;
+  const u = sumPut(e); if (!u) return null;
+  entry.msum = {uid:u.id, prev};
+  const t = fr(a.text) || a.text || '';
+  return `${unitName(u)} posé sur la table. ${t}`;
+}
+function sumUndoAbility(entry){
+  const m = entry.msum, i = S.units.findIndex(x => x.id === m.uid); if (i < 0) return;
+  if (m.prev) S.units[i] = m.prev; else S.units.splice(i, 1);
+}
 function sumStateTxt(u){ return !u ? 'Pas invoquée' : u.loc === 'table' ? 'Sur la table' : u.loc === 'dead' ? 'Détruite' : 'Retirée'; }
 
 /* groupe « Unités invoquées » dans Mes unités / Adversaire */
@@ -5704,7 +5740,7 @@ function sumBodyHTML(u){
     ${ws.length ? `<div class="tsh sumh">Armes</div>${weaponTable(ws)}` : ''}
     ${ab.length ? `<div class="tsh sumh">Capacités</div><div class="ablist">${ab.map(a => abHTML(u.id, Object.assign({}, a), {noUse:true})).join('')}</div>` : ''}
     ${sumStructHTML(e)}
-    ${u.loc === 'table' ? `<div class="tbtns"><button class="btn" data-tsumoff="${esc(u.id)}">Retirer de la table</button></div>` : (sumCanPut(e) ? `<div class="tbtns"><button class="btn pri" data-tsumput="${esc(sumRef(e))}">Mettre sur la table</button></div>` : '')}</div>`;
+    ${u.loc === 'table' ? `<div class="tbtns"><button class="btn" data-tsumoff="${esc(u.id)}">Retirer de la table</button></div>` : sumPutBtnHTML(e)}</div>`;
 }
 function sumBoxHTML(u){
   const e = sumOfUnit(u);
@@ -5715,7 +5751,7 @@ function sumBoxHTML(u){
     ${ws.length ? `<div class="tsh sumh">Armes</div>${weaponTable(ws)}` : ''}
     ${ab.length ? `<div class="tsh sumh">Capacités</div><div class="ablist">${ab.map(a => abHTML(u.id, Object.assign({}, a), {noUse:true})).join('')}</div>` : ''}
     ${sumStructHTML(e)}
-    ${u.loc === 'table' ? `<div class="tbtns"><button class="btn" data-tsumoff="${esc(u.id)}">Retirer de la table</button></div>` : (sumCanPut(e) ? `<div class="tbtns"><button class="btn pri" data-tsumput="${esc(sumRef(e))}">Mettre sur la table</button></div>` : '')}</div>`;
+    ${u.loc === 'table' ? `<div class="tbtns"><button class="btn" data-tsumoff="${esc(u.id)}">Retirer de la table</button></div>` : sumPutBtnHTML(e)}</div>`;
 }
 /* fiche d'une invocation pas (ou plus) sur la table */
 function sumSheetHTML(e){
@@ -5723,7 +5759,7 @@ function sumSheetHTML(e){
   const p = u || {id:'_sum_' + e.key, side:e.side, race:e.race, key:e.key, start:n, alive:n, upgrades:[], loc:'res', dmg:0, act:{}, summoned:true};
   const shown = ['TIMED_LIFE', 'STRUCTURE'].concat(e.key === 'Point_Defense_Drone' ? ['POINT_DEFENSE_LASER'] : []);
   const ws = weaponsOf(p, true), ab = abilitiesOf(p).filter(a => !shown.includes(a.key));
-  const how = sumCanPut(e) ? `<div class="tbtns"><button class="btn pri" data-tsumput="${esc(sumRef(e))}">Mettre sur la table</button></div>`
+  const how = sumCanPut(e) ? sumPutBtnHTML(e)
     : `<p class="small muted">S’invoque avec la capacité ${esc(sumSrcTxt(e))} : utilise-la depuis la fiche de son unité ou de sa carte.</p>`;
   return `<div class="tsheet fiche"><div class="tsh1"><h3>${esc(nm(e.key, d))}</h3><span class="sumb">Unité invoquée</span></div>
     <div class="small muted">${esc(sumStateTxt(u))} · Par ${sumWhenHTML(e)}${e.side === 'o' ? ' · armée adverse' : ''} · ${esc((d.combat_tags || []).join(' · '))}</div>
