@@ -781,6 +781,9 @@ html:has(body > .backdrop),html:has(body > .pop.center),html:has(.kwsov){overflo
 /* onglet Partie : « Commencer une nouvelle partie » ressort avant la partie */
 .btn.ngo{background:var(--warn);border:1px solid var(--warn);color:#fff;font-weight:700}
 :root[data-skin="terran"] .btn.ngo{background:linear-gradient(180deg,#ffc35c 0%,#f0a020 100%);border:1px solid #ffd27a;color:#1d1204;font-weight:700;box-shadow:0 0 12px rgba(255,178,59,.55);text-shadow:none}
+/* capacité utilisable à n'importe quelle phase : badge sous le nom, sans déplacer le bouton */
+.tab-anyl{margin:-2px 0 6px}
+.tab-anyl .tab-any{font-size:12px;padding:1px 8px;white-space:nowrap}
 </style><style>.homelnk{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:6px;border:1px solid var(--line,#d0d8e1);color:inherit;text-decoration:none;font-size:16px;line-height:1;flex:none;align-self:center}.homelnk:hover{border-color:currentColor}</style></head><body>
 
 <div class="hud">
@@ -4541,6 +4544,7 @@ function tAbRow(holder, a, card, passive){
   const btn = passive ? '' : st === 'ok' ? `<button class="btn ${costVal(a) || card ? 'costbtn' : ''} tuse" data-tuse="${esc(holder)}|${esc(a.key)}">${costVal(a) ? '⚡ Payer' : 'Utiliser'}</button>`
     : st === 'used' ? '<span class="pill ok">✓ utilisée</span>' : st === 'blk' ? '<span class="pill">pas maintenant</span>' : `<span class="pill warn">pas assez de ${esc(RES())}</span>`;
   return `<div class="tab-ab ${st}"><div class="tab-h"><b>${esc(nm(a.key, a))}</b> <span class="tab-c">${passive ? (a.type === 'REACTION' ? '(réaction)' : '(passive)') : tCostLbl(a, card)}</span>${btn}</div>
+    ${a.type !== 'PASSIVE' && a.phase === 'ANY' ? '<div class="tab-anyl"><span class="pill tab-any" title="Utilisable à n’importe quelle phase">Toute phase</span></div>' : ''}
     ${st === 'blk' ? `<div class="tab-why">${esc(tAbBlock(holder, a))}</div>` : ''}<div class="tab-tx" data-tclamp="1">${linkify(fr(a.text) || a.text || '')}</div></div>`;
 }
 const tTags = u => [isInf(u) ? 'INFESTATION' : '', u.engaged ? 'ENGAGÉE' : '', isBur(u) ? 'BURROWED' : '', isSiege(u) ? 'SIEGE' : '', isHidden(u) && !isBur(u) ? 'HIDDEN' : '', isStat(u) ? 'STATIONARY' : '', u.penalty ? 'PÉNALITÉ' : '', isShielded(u) && shieldOf(u) ? 'SHIELDED' : ''].filter(Boolean);
@@ -4666,6 +4670,23 @@ function postList(u){
     out.push([c.id, a, c.id]); }));
   return out;
 }
+/* cartes jouables pendant l'activation qui ne visent pas l'unité active (Griffin Support, Mark for Death…) :
+   toujours proposées après l'action tant que la carte est prête ; celles qui invoquent sont affichées en clair */
+function postExtra(u){
+  if (!u || u.side === 'o' || u.loc !== 'table') return [];
+  const ph = tPh(), out = [], seen = {}, inL = new Set(postList(u).map(r => upK(r[1].key)));
+  S.cards.forEach(c => cardAbilities(c).filter(a => a.type === 'ACTIVE' && (a.phase === ph || a.phase === 'ANY') && !tOnActive(a) && tCardFor(u, a) && !DEP_CARD[upK(a.key)]).forEach(a => {
+    const K = upK(a.key); if (seen[K] || inL.has(K) || cardUsedBy(u.id, a.key)) return;
+    if (tAbState(c.id, a, c.id) !== 'ok') return;
+    if (typeof extrasBlock === 'function' && extrasBlock(c.id, a)) return;
+    ABREG[c.id + '|' + a.key] = [c.id, a]; seen[K] = 1; out.push([c.id, a, c.id]); }));
+  return out;
+}
+function postExtraHTML(u){
+  const X = postExtra(u); if (!X.length) return '';
+  const isSum = a => typeof sumAbMakes === 'function' && sumAbMakes(a), sum = X.filter(r => isSum(r[1])), oth = X.filter(r => !isSum(r[1]));
+  return `${sum.map(r => tAbRow(r[0], r[1], r[2])).join('')}${oth.length ? `<details class="tcardab"><summary>Autres cartes jouables pendant cette activation (${oth.length})</summary>${oth.map(r => tAbRow(r[0], r[1], r[2])).join('')}</details>` : ''}`;
+}
 /* cartes qui viseraient l'unité active mais ne sont pas utilisables maintenant : nom + raison (repliées dans « Après l'action ») */
 function postBlocked(u){
   if (!u || u.side === 'o' || u.loc !== 'table') return [];
@@ -4724,12 +4745,12 @@ function actOpenHTML(inSheet){
     return `<div class="panel tpanel actopen" id="actOpen"><h2 class="acth"><span>${ttl} : ${esc(unitName(u))}</span>${fb}</h2>
       ${tWeaponsHTML(u, o.kind)}
       ${own.length || cards.length ? `<div class="tsec"><div class="tsh">Capacités juste après l’action</div>${own.map(r => tAbRow(r[0], r[1], r[2])).join('')}
-        ${cards.map(r => tAbRow(r[0], r[1], r[2])).join('')}</div>` : ''}${postBlockedHTML(u)}
+        ${cards.map(r => tAbRow(r[0], r[1], r[2])).join('')}</div>` : ''}${postExtraHTML(u)}${postBlockedHTML(u)}
       <div class="tbtns" style="margin-top:10px"><button class="btn pri" data-tactend="1">Fin de l’action</button><button class="btn ghost" data-tactundo="1">Annuler</button></div></div>`;
   }
   return `<div class="panel tpanel actopen" id="actOpen"><h2 class="acth"><span>Après l’action : ${esc(unitName(u))}</span>${fb}</h2>
     <p class="small"><b>${esc(o.txt || '')}</b> enregistré. Tu peux encore utiliser une capacité <b>juste après l’action</b> (règle 2.7.1), puis termine l’activation.</p>
-    ${own.map(r => tAbRow(r[0], r[1], r[2])).join('')}${cards.map(r => tAbRow(r[0], r[1], r[2])).join('')}
+    ${own.map(r => tAbRow(r[0], r[1], r[2])).join('')}${cards.map(r => tAbRow(r[0], r[1], r[2])).join('')}${postExtraHTML(u)}
     ${postBlockedHTML(u)}
     <div class="tbtns" style="margin-top:10px"><button class="btn pri" data-tactend="1">Fin de l’activation</button><button class="btn ghost" data-tactundo="1">Annuler l’action</button></div></div>`;
 }
@@ -4798,9 +4819,11 @@ function tsheetHTML(u){
     if (S.actOpen && S.actOpen.uid === u.id){ h += actOpenHTML(true); }
     else if (act && tElig(u) && !u.act[S.phase]){
       /* ① seulement ce qui est utilisable maintenant par cette unité ; le reste est replié */
-      const ab = abilitiesOf(u), pre = ab.filter(a => a.type === 'ACTIVE' && (a.phase === ph || a.phase === 'ANY'));
+      /* en réserve : rien ne marche avant le Deploy (FAQ), sauf une capacité qui le dit ; une carte demande une unité active sur la table (FAQ) */
+      const inRes = u.loc === 'res', resOk = a => /used while this Unit is in Reserves/i.test(a.text || '');
+      const ab = abilitiesOf(u), pre = ab.filter(a => a.type === 'ACTIVE' && (a.phase === ph || a.phase === 'ANY') && (!inRes || resOk(a)));
       /* une même capacité sur deux cartes (ex. Creep Spread) n'apparaît qu'une fois : la première carte prête */
-      const cards = [], seen = {}; S.cards.forEach(c => cardAbilities(c).filter(a => a.type === 'ACTIVE' && (a.phase === ph || a.phase === 'ANY')).forEach(a => {
+      const cards = [], seen = {}; if (!inRes) S.cards.forEach(c => cardAbilities(c).filter(a => a.type === 'ACTIVE' && (a.phase === ph || a.phase === 'ANY')).forEach(a => {
         const k = a.key + '|' + (a.text || ''), st = cardUsedBy(u.id, a.key) ? 'used' : tAbState(c.id, a, c.id); if (st === 'used') return;
         if (k in seen){ if (st === 'ok' && cards[seen[k]][2] !== 'ok') cards[seen[k]] = [c.id, a, st]; return; }
         seen[k] = cards.length; cards.push([c.id, a, st]); }));
@@ -4815,7 +4838,7 @@ function tsheetHTML(u){
       const n = okOwn.length + okCard.length, ko = koOwn.length + koCard.length;
       h += `<div class="tsec"><div class="tsh">① Avant d’agir <span class="pill ${n ? 'ok' : ''}">${n} utilisable${n > 1 ? 's' : ''}</span> <span class="small muted">${readyRes()} ${esc(RES())} prêts</span></div>
         ${okOwn.map(a => tAbRow(u.id, a, null) + (/until it performs another action/i.test(a.text || '') ? `<p class="tab-why" style="margin:-4px 0 10px">Son effet s’arrête dès l’action de cette activation. Pour le garder, utilise-la dans « Après l’action ».</p>` : '')).join('')}${okCard.map(([c, a]) => tAbRow(c, a, c)).join('')}
-        ${n ? '' : '<p class="small tnone">Rien à utiliser avant d’agir : passe directement à l’action.</p>'}
+        ${n ? '' : inRes ? '<p class="small tnone">En réserve : ses capacités et les cartes s’utilisent une fois l’unité sur la table (FAQ). Fais d’abord son Deploy.</p>' : '<p class="small tnone">Rien à utiliser avant d’agir : passe directement à l’action.</p>'}
         ${ko ? `<details class="tcardab"><summary>Pas utilisables maintenant (${ko})</summary>${koOwn.map(a => tAbRow(u.id, a, null)).join('')}${koCard.map(([c, a]) => tAbRow(c, a, c)).join('')}</details>` : ''}
         ${other.length ? `<details class="tcardab"><summary>Autres cartes jouables pendant cette activation (${other.length})</summary>${other.map(([c, a]) => tAbRow(c, a, c)).join('')}</details>` : ''}</div>
         ${ph === 'ASSAULT' && csActive(u) ? `<div class="note warn" style="margin-top:10px"><span class="lbl">Rappel</span>${esc(CS_TXT)}</div>` : ''}
@@ -4865,7 +4888,7 @@ function tableHook(){
   if (S.actOpen){
     const o = S.actOpen, u = findU(o.uid);
     if (!u || o.ph !== S.phase || S.passed.me || u.loc !== 'table'){ S.actOpen = null; save(); }
-    else if (!o.wp && JSON.stringify(S.used) !== o.used0 && !postList(u).length && !(pop && POP.stack.some(x => x.html && !x.tsheet && !x.tscore))){ actFinish(true); return; }
+    else if (!o.wp && JSON.stringify(S.used) !== o.used0 && !postList(u).length && !postExtra(u).length && !(pop && POP.stack.some(x => x.html && !x.tsheet && !x.tscore))){ actFinish(true); return; }
   }
   const top = POP.stack[POP.stack.length - 1];
   if (pop && top && top.tsheet){
