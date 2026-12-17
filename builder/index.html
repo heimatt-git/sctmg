@@ -675,7 +675,7 @@ function missionChips(pool){const r=missionRounds(5);
 /* ---------- header ---------- */
 function renderHeader(){
   document.getElementById('app').dataset.race=state.race;
-  document.getElementById('sub').textContent=`Base v${DB.metadata.database_version} · coûts ${DB.metadata.cost_table_version} · familles v${FAM.version}`;
+  document.getElementById('sub').textContent=`App 2026-12-17d · base v${DB.metadata.database_version} · coûts ${DB.metadata.cost_table_version} · familles v${FAM.version}`;
   document.getElementById('races').innerHTML=RACES.map(r=>`<button role="tab" class="r-${r}" aria-selected="${state.race===r}" data-act="race" data-v="${r}">${RLABEL[r]}</button>`).join('');
   document.getElementById('views').innerHTML=[['list','Liste'],['gen','Générer'],['collection','Collection']].map(([v,l])=>`<button role="tab" aria-selected="${state.view===v}" data-act="view" data-v="${v}">${l}</button>`).join('');
 }
