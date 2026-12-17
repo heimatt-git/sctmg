@@ -5932,6 +5932,9 @@ function draftHelpHTML(){
       ${prio}${sample}</div>
     <p class="small muted" style="margin:6px 0 0">Source : guide officiel de jeu organisé (Organised Play v1.0, page 9).</p></details>`;
 }
+/* ================= version de l'app, en bas de l'onglet Règles (remplie au build) ================= */
+var APP_VERSION = '2026-12-17d';
+(function(){ const _rr = renderRules; renderRules = function(){ return _rr.apply(this, arguments) + `<p class="small muted appver" style="text-align:center;margin:18px 0 6px">Aide de jeu · version ${APP_VERSION} · base v${esc(DB.metadata.database_version)}</p>`; }; })();
 </script>
 <script>
 /* ---------- fiche d'activation (aide de jeu) ---------- */
