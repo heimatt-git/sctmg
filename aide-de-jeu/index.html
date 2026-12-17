@@ -1356,6 +1356,7 @@ function renderGame(){
     <div class="row" style="margin-top:10px"><span class="lbl">Ta couleur</span><span class="seg">${['RED','BLUE'].map(c => `<button data-colour="${c}" class="${S.setup.colour === c ? 'on' : ''}">${COLFR[c]}</button>`).join('')}</span>
       <span class="pill">${LVLFR[lvl]}</span><span class="pill">Supply ${m.supply} +${m.per_round}/round</span><span class="pill">${m.game_length} rounds</span>${m.special_win_lead ? `<span class="pill warn">Victoire si +${m.special_win_lead} PV d’avance</span>` : '<span class="pill bad">Seuil de victoire anticipée à confirmer</span>'}</div>
     ${m.to_confirm ? `<div class="note warn" style="margin-top:10px"><span class="lbl">Carte incomplète</span>${m.to_confirm.map(esc).join('<br>')}</div>` : ''}
+    ${draftHelpHTML()}
     <div class="row" style="margin-top:12px">${gameStarted() ? '<button class="btn ghost" id="newGameSetup">Recommencer une nouvelle partie avec ces réglages</button>' : '<button class="btn ngo" id="newGameSetup">Commencer une nouvelle partie avec ces réglages</button>'}</div>
     <div class="row" style="margin-top:10px"><button class="btn" id="saveGame">Sauvegarder la partie</button><label class="btn" style="cursor:pointer">Reprendre une partie<input type="file" id="fileGame" accept=".json,application/json" hidden></label><span class="small muted">Pour la continuer sur un autre appareil ou un autre jour.</span></div>
     <div id="ngConfirm" hidden class="note warn" style="margin-top:8px">Le round, les PV, le journal et l’état des unités repartent à zéro. <button class="btn" id="ngYes">Oui, commencer</button> <button class="btn ghost" id="ngNo">Non</button></div></div>
@@ -5892,6 +5893,45 @@ document.addEventListener('change', e => {
   const k = e.target.value; if (k) S.opp.list.faction = k; else delete S.opp.list.faction;
   save(); render(); toast(k ? 'Carte de faction adverse : ' + oppFacTxt().slice(3) + '.' : 'Carte de faction adverse inconnue.');
 }, true);
+/* ================= draft de la mission et du déploiement : explication + cartes et dépenses connues ================= */
+/* fonctions seulement : utilisées dès le premier affichage (ce fichier est chargé après renderGame) */
+function draftSpend(L){
+  if (!L || !L.race || !DB.races[L.race] || !(L.units || []).length) return null;
+  const R = DB.races[L.race]; let gas = 0, min = 0;
+  (L.tactical || []).forEach(k => { const t = R.tactical_cards[k]; if (t) gas += t.gas_cost || 0; });
+  [].concat(L.creep || []).forEach(k => { const c = (R.creep_cards || {})[k]; if (c) gas += c.gas_cost || 0; });
+  (L.units || []).forEach(e => { const u = R.units[e.key]; if (!u) return; const c = u.composition_options.find(o => o.models === e.models) || u.composition_options[0];
+    min += c.mineral_cost || 0; (e.upgrades || []).forEach(k => { const up = (u.upgrades || {})[k]; if (up) min += (up.mineral_cost || {})[String(c.models)] || 0; }); });
+  return {gas, min};
+}
+function draftCardsTxt(L){
+  const d = (L && L.draft) || {}, ms = (d.missions || []).filter(Boolean), ds = (d.deployments || []).filter(Boolean);
+  return ms.length || ds.length ? `${esc(ms.join(', ') || '–')} · ${esc(ds.join(', ') || '–')}` : '';
+}
+function draftHelpHTML(){
+  const me = S.list, op = S.opp.list, opKnown = op && !op._raceOnly && (op.units || []).length;
+  const myC = draftCardsTxt(me), opC = opKnown ? draftCardsTxt(op) : '';
+  const a = draftSpend(me), b = opKnown ? draftSpend(op) : null;
+  let prio = '';
+  if (a && b){
+    const w = a.gas !== b.gas ? (a.gas < b.gas ? 'me' : 'opp') : a.min !== b.min ? (a.min < b.min ? 'me' : 'opp') : null;
+    prio = `<p class="small" style="margin:4px 0"><b>Dépense</b> · toi ${a.gas} gas, ${a.min} minéraux · adversaire ${b.gas} gas, ${b.min} minéraux → ${w === 'me' ? '<b>priorité à toi</b>' : w === 'opp' ? '<b>priorité à l’adversaire</b>' : '<b>égalité : roll-off</b>'}${a.gas === b.gas && w ? ' (gas égal, départagé aux minéraux)' : ''}</p>`;
+  } else if (a) prio = `<p class="small muted" style="margin:4px 0">Ta dépense : ${a.gas} gas, ${a.min} minéraux. Celle de l’adversaire est inconnue sans sa liste.</p>`;
+  const sample = (me && me._sample) || (op && op._sample) ? '<p class="small muted" style="margin:4px 0">Une des listes est l’exemple affiché par défaut.</p>' : '';
+  return `<details class="capsub drafthelp" style="margin-top:12px"><summary>Comment choisir la mission et le déploiement (draft)</summary>
+    <ol class="seq">
+      <li><span>Chaque joueur présente les <b>2 Mission Cards et 2 Deployment Cards</b> apportées avec sa liste. Les 8 cartes sont posées face visible : 4 missions et 4 déploiements.</span></li>
+      <li><span><b>Priorité</b> : au joueur qui a dépensé le <b>moins de gas</b> ; en cas d’égalité, le moins de <b>minéraux</b> ; en cas d’égalité encore, un roll-off.</span></li>
+      <li><span>Le joueur <b>sans priorité</b> choisit de quel côté de la table on oriente la Deployment Card.</span></li>
+      <li><span>Le joueur <b>avec priorité</b> choisit sa <b>couleur</b> (Rouge ou Bleu : Entry Edge, Zone of Influence et marqueurs de sa couleur), puis le draft qu’il <b>contrôle</b> : Missions ou Déploiements. L’adversaire contrôle l’autre.</span></li>
+      <li><span><b>Draft des missions</b> : celui qui ne le contrôle pas <b>retire 2 cartes</b> ; celui qui le contrôle <b>choisit 1</b> des 2 restantes.</span></li>
+      <li><span><b>Draft des déploiements</b> : même procédure.</span></li>
+      <li><span>Reporte la mission, le déploiement et ta couleur dans les réglages ci-dessus.</span></li></ol>
+    <div class="draftknown"><p class="small" style="margin:4px 0"><b>Tes cartes</b> · ${myC || '<span class="muted">aucune dans ta liste (à choisir dans le builder)</span>'}</p>
+      <p class="small" style="margin:4px 0"><b>Cartes adverses</b> · ${opC || `<span class="muted">${opKnown ? 'aucune dans sa liste' : 'inconnues sans sa liste'}</span>`}</p>
+      ${prio}${sample}</div>
+    <p class="small muted" style="margin:6px 0 0">Source : guide officiel de jeu organisé (Organised Play v1.0, page 9).</p></details>`;
+}
 </script>
 <script>
 /* ---------- fiche d'activation (aide de jeu) ---------- */
