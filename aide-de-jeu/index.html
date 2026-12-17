@@ -5933,8 +5933,39 @@ function draftHelpHTML(){
     <p class="small muted" style="margin:6px 0 0">Source : guide officiel de jeu organisé (Organised Play v1.0, page 9).</p></details>`;
 }
 /* ================= version de l'app, en bas de l'onglet Règles (remplie au build) ================= */
-var APP_VERSION = '2026-12-17d';
+var APP_VERSION = '2026-12-17e';
 (function(){ const _rr = renderRules; renderRules = function(){ return _rr.apply(this, arguments) + `<p class="small muted appver" style="text-align:center;margin:18px 0 6px">Aide de jeu · version ${APP_VERSION} · base v${esc(DB.metadata.database_version)}</p>`; }; })();
+/* ================= fenêtre d'unité : garder la position et les replis ouverts autour d'un paiement ================= */
+var T_KEEP = null;
+function tKeepKey(d){ const s = d.querySelector('summary'); return s ? s.textContent.replace(/\(\d+\)/g, '').replace(/\s+/g, ' ').trim() : ''; }
+/* repère : le repli ou la section qui contient le bouton touché, pour revenir au même endroit même si le contenu au-dessus a changé */
+function tKeepAnchor(el){ const d = el && el.closest('.pop details'); if (d) return {sel:'details', key:tKeepKey(d)}; const s = el && el.closest('.pop .tsec'); const h = s && s.querySelector('.tsh'); return h ? {sel:'.tsec', key:h.textContent.replace(/\d+/g, '').replace(/\s+/g, ' ').trim()} : null; }
+function tKeepFind(a){ if (!a || !pop) return null; return [...pop.querySelectorAll(a.sel)].find(x => (a.sel === 'details' ? tKeepKey(x) : ((x.querySelector('.tsh') || {}).textContent || '').replace(/\d+/g, '').replace(/\s+/g, ' ').trim()) === a.key) || null; }
+function tKeepSave(id, el){
+  if (!pop) return; const b = pop.querySelector('.popbody'), an = tKeepAnchor(el), ae = tKeepFind(an);
+  T_KEEP = {id, t:Date.now(), top:pop.scrollTop, btop:b ? b.scrollTop : 0, open:[...pop.querySelectorAll('details')].filter(d => d.open).map(tKeepKey),
+    an, aoff:ae ? ae.getBoundingClientRect().top - pop.getBoundingClientRect().top : null};
+}
+function tKeepApply(id){
+  const k = T_KEEP; if (!k || k.id !== id || Date.now() - k.t > 300000 || !pop) return; T_KEEP = null;
+  pop.querySelectorAll('details').forEach(d => { if (k.open.includes(tKeepKey(d))) d.open = true; });
+  const set = () => { if (!pop) return; pop.scrollTop = k.top; const b = pop.querySelector('.popbody'); if (b) b.scrollTop = k.btop;
+    const ae = k.aoff != null ? tKeepFind(k.an) : null; if (ae) pop.scrollTop += (ae.getBoundingClientRect().top - pop.getBoundingClientRect().top) - k.aoff; };
+  set(); requestAnimationFrame(set);
+}
+(function(){ const _to = tOpen; tOpen = function(id){ const r = _to.apply(this, arguments); tKeepApply(id); return r; }; })();
+/* « Payer » ou « Utiliser » depuis la fenêtre d'une unité : on retient où on était (window, avant les autres écouteurs) */
+window.addEventListener('click', e => {
+  const t = e.target.closest('[data-tuse]'); if (!t || !pop) return;
+  const top = POP.stack[POP.stack.length - 1]; if (top && top.tsheet) tKeepSave(top.tsheet, t);
+}, true);
+/* paiement annulé : retour à la fenêtre de l'unité, au même endroit */
+window.addEventListener('click', e => {
+  if (!pop || !pop.querySelector('#payGo')) return;
+  if (!(e.target.closest('#popClose,#popClose2') || e.target.id === 'popBd')) return;
+  const r = T.reopen; if (!r) return;
+  setTimeout(() => { if (!pop && T.reopen === r){ T.reopen = null; tOpen(r.id); } }, 0);
+}, true);
 </script>
 <script>
 /* ---------- fiche d'activation (aide de jeu) ---------- */
