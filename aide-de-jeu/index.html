@@ -817,6 +817,14 @@ html:has(body > .backdrop),html:has(body > .pop.center),html:has(.kwsov){overflo
 :root[data-skin="terran"] .fxv,:root[data-skin="terran"] .fxws{color:#5dffb0}
 :root[data-skin="terran"] .fxk .kw{border-color:#5dffb0;color:#5dffb0}
 :root[data-skin="terran"] .fxbox{border-left-color:#5dffb0}
+/* debuffs reçus */
+.fxneg{color:var(--bad,#c0392b);font-weight:700}
+.fxdebs{color:var(--bad,#c0392b);margin-top:2px}
+.fxrow.fxdeb .fxtxt b{color:var(--bad,#c0392b)}
+.fxadds{display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.fxdebb{border-color:var(--bad,#c0392b);color:var(--bad,#c0392b)}
+:root[data-skin="terran"] .fxneg,:root[data-skin="terran"] .fxdebs,:root[data-skin="terran"] .fxrow.fxdeb .fxtxt b{color:#ff6b6b}
+:root[data-skin="terran"] .fxdebb{border-color:#ff6b6b;color:#ff6b6b}
 </style><style>.homelnk{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:6px;border:1px solid var(--line,#d0d8e1);color:inherit;text-decoration:none;font-size:16px;line-height:1;flex:none;align-self:center}.homelnk:hover{border-color:currentColor}</style></head><body>
 
 <div class="hud">
@@ -2397,14 +2405,14 @@ function regAb(holder, a){ ABREG[holder + '|' + a.key] = [holder, a]; return abH
 function weaponTable(ws){
   if (!ws.length) return '<p class="muted small">Aucune arme.</p>';
   return `<div class="tw"><table class="wp"><thead><tr><th>Arme</th><th>Ph.</th><th>Port.</th><th>Cible</th><th>RoA</th><th>Hit</th><th>Surge</th><th>Dmg</th></tr></thead><tbody>${
-    ws.map(w => `<tr><td><b>${esc(w.name)}</b>${(w.keywords||[]).length ? '<br>' + w.keywords.map(k => (w.fxKw || []).includes(k) ? '<span class="fxk">' + kwChip(k) + '</span>' : kwChip(k)).join('') : ''}${(w.fxSrc || []).length ? '<div class="fxws small">Bonus : ' + esc(w.fxSrc.join(', ')) + '</div>' : ''}</td>
-      <td>${w.phase === 'COMBAT' ? 'CàC' : 'Tir'}</td><td class="num ${w.fxRng ? 'fxv' : ''}">${esc(w.rng === 'E' ? 'E' : w.rng + '"')}</td><td>${esc(w.target)}</td>
-      <td class="num ${w.fxRoa ? 'fxv' : ''}">${esc(w.roa)}</td><td class="num">${esc(w.hit)}</td><td class="small">${w.s_dice ? esc(w.s_dice) + ' · ' + esc([].concat(w.surge_type||[]).join('/')) : '—'}</td><td class="num">${esc(w.dmg)}</td></tr>`).join('')
+    ws.map(w => `<tr><td><b>${esc(w.name)}</b>${(w.keywords||[]).length ? '<br>' + w.keywords.map(k => (w.fxKw || []).includes(k) ? '<span class="fxk">' + kwChip(k) + '</span>' : kwChip(k)).join('') : ''}${(w.fxSrc || []).length ? '<div class="fxws small">Bonus : ' + esc(w.fxSrc.join(', ')) + '</div>' : ''}${(w.debTxt || []).length ? '<div class="fxdebs small">Debuff : ' + esc(w.debTxt.join(', ')) + '</div>' : ''}</td>
+      <td>${w.phase === 'COMBAT' ? 'CàC' : 'Tir'}</td><td class="num ${w.fxRng ? 'fxv' : w.fxRngM ? 'fxneg' : ''}">${esc(w.rng === 'E' ? 'E' : w.rng + '"')}</td><td>${esc(w.target)}</td>
+      <td class="num ${w.fxRoa ? 'fxv' : ''}">${esc(w.roa)}</td><td class="num ${w.fxHit ? 'fxneg' : ''}">${esc(w.hit)}</td><td class="small">${w.s_dice ? esc(w.s_dice) + ' · ' + esc([].concat(w.surge_type||[]).join('/')) : '—'}</td><td class="num">${esc(w.dmg)}</td></tr>`).join('')
   }</tbody></table></div>`;
 }
 function statsHTML(def, u){
   const s = def.stats, sp = u && typeof spdTxt === 'function' ? spdTxt(u) : esc(s.speed == null ? '–' : (s.speed_last_model ? s.speed + '/' + s.speed_last_model : s.speed) + '"');   /* v24 : structures sans Speed */
-  return `<div class="stats">${[['Speed', sp],['Armure', s.armour],['Evade', s.evade],['PV', s.hp],['Bouclier', s.shield||'—'],['Taille', s.size]].map(([l, v]) => `<div><div class="lbl">${l}</div><div class="num">${l === 'Speed' ? v : esc(v)}</div></div>`).join('')}</div>`;
+  return `<div class="stats">${[['Speed', sp],['Armure', u && typeof armTxt === 'function' ? armTxt(u) : esc(s.armour)],['Evade', s.evade],['PV', s.hp],['Bouclier', s.shield||'—'],['Taille', s.size]].map(([l, v]) => `<div><div class="lbl">${l}</div><div class="num">${l === 'Speed' || l === 'Armure' ? v : esc(v)}</div></div>`).join('')}</div>`;
 }
 
 /* ================= armées ================= */
@@ -3510,7 +3518,7 @@ function prefillDef(){
   let td, alive, dmg = 0, eng = false;
   if (du){ td = udef(du); alive = du.alive; dmg = du.dmg; eng = du.engaged; }
   else { td = AT.tUnit && allUnitsOf(AT.tRace)[AT.tUnit]; alive = td ? (td.composition_options ? td.composition_options[0].models : 1) : 1; }
-  if (td) Object.assign(f, {arm:tn(td.stats.armour), ev:tn(td.stats.evade), hp:td.stats.hp, sh:td.stats.shield || 0, tags:(td.combat_tags||[]).slice(), vis:alive, mk:dmg, tEng:eng, tAb:Object.entries(td.abilities||{}).map(([k, a]) => Object.assign({key:k}, a))});
+  if (td) Object.assign(f, {arm:du && typeof effArmN === 'function' && effArmN(du) != null ? effArmN(du) : tn(td.stats.armour), ev:tn(td.stats.evade), hp:td.stats.hp, sh:td.stats.shield || 0, tags:(td.combat_tags||[]).slice(), vis:alive, mk:dmg, tEng:eng, tAb:Object.entries(td.abilities||{}).map(([k, a]) => Object.assign({key:k}, a))});
   f.shOn = du ? isShielded(du) : (f.sh || 0) > 0; f.grant = isHidden(du) || (AT.mode !== 'combat' && isStat(du) && hasLurk(du)); AT.r = {};
   f.tSize = du ? effSize(du) : (td ? td.stats.size : null); f.tStat = isStat(du); atkStatusAdj();
 }
@@ -4745,8 +4753,8 @@ function tWpnLine(u, w, n){
   const who = n != null ? n + ' fig.' : w.specialist || (w.keywords || []).some(k => /^SPECIALIST$/i.test(k)) ? '1 fig.' : u.alive + ' fig.';
   const nr = nearTxt(w, 'r'), lk = nearTxt(w, 'lock');
   return `<div class="twp"><div class="twp-h"><b>${esc(w.name)}</b><span class="small muted">${who}</span></div>
-    <div class="twp-s mono">${w.rng === 'E' ? 'Mêlée (E)' : (w.fxRng ? '<b class="fxv">' + esc(w.rng) + '"</b>' : esc(w.rng) + '"')} · ${esc(w.target)} · RoA ${w.fxRoa ? '<b class="fxv">' + esc(w.roa) + '</b>' : esc(w.roa)} · Hit ${esc(w.hit)}${sd} · Dmg ${esc(w.dmg)}</div>
-    ${kw.length ? `<div class="twp-k">${linkify(kw.join(' · '))}</div>` : ''}${(w.fxSrc || []).length ? `<div class="small fxws">Bonus actif : ${esc([].concat(w.fxKw || [], w.fxRoa ? ['RoA +' + w.fxRoa] : [], w.fxRng ? ['portée +' + w.fxRng + '"'] : []).join(', '))} (${esc(w.fxSrc.join(', '))})</div>` : ''}
+    <div class="twp-s mono">${w.rng === 'E' ? 'Mêlée (E)' : (w.fxRng ? '<b class="fxv">' + esc(w.rng) + '"</b>' : w.fxRngM ? '<b class="fxneg">' + esc(w.rng) + '"</b>' : esc(w.rng) + '"')} · ${esc(w.target)} · RoA ${w.fxRoa ? '<b class="fxv">' + esc(w.roa) + '</b>' : esc(w.roa)} · Hit ${w.fxHit ? '<b class="fxneg">' + esc(w.hit) + '</b>' : esc(w.hit)}${sd} · Dmg ${esc(w.dmg)}</div>
+    ${kw.length ? `<div class="twp-k">${linkify(kw.join(' · '))}</div>` : ''}${(w.fxSrc || []).length ? `<div class="small fxws">Bonus actif : ${esc([].concat(w.fxKw || [], w.fxRoa ? ['RoA +' + w.fxRoa] : [], w.fxRng ? ['portée +' + w.fxRng + '"'] : []).join(', '))} (${esc(w.fxSrc.join(', '))})</div>` : ''}${(w.debTxt || []).length ? `<div class="small fxdebs">Debuff adverse : ${esc(w.debTxt.join(', '))}</div>` : ''}
     ${nr ? `<div class="small">À ${NEAR_R(w)}" ou moins : ${linkify(nr)}</div>` : ''}${lk ? `<div class="small">Contre la cible verrouillée : ${linkify(lk)}</div>` : ''}</div>`;
 }
 function tWeaponsHTML(u, kind){
@@ -4847,7 +4855,7 @@ function tsheetHTML(u){
   const tags = tTags(u);
   let h = `<div class="tsheet"><div class="tsh1"><h3>${esc(unitName(u))}</h3><button class="btn small" data-tfiche="${u.id}">Fiche</button></div>
     <div class="small muted">${u.loc === 'res' ? 'En réserve' : u.loc === 'dead' ? 'Détruite' : 'Sur la table'} · ${act ? esc(PH[S.phase].t) : esc(PH[S.phase].t)}${mine ? '' : ' · armée adverse'}${tags.length ? ' · ' + tags.join(' · ') : ''}</div>${u.summoned ? '__SUMBOX__' : ''}
-    <div class="tstats">${[['Speed', spdTxt(u), 1], ['Armure', d.stats.armour], ['Evade', d.stats.evade], ['PV', d.stats.hp + (d.stats.shield ? '+' + d.stats.shield : '')], ['Taille', effSize(u)]].map(([l, v, raw]) => `<span><i>${l}</i>${raw ? v : esc(v)}</span>`).join('')}</div>${fxBoxHTML(u)}`;
+    <div class="tstats">${[['Speed', spdTxt(u), 1], ['Armure', armTxt(u), 1], ['Evade', d.stats.evade], ['PV', d.stats.hp + (d.stats.shield ? '+' + d.stats.shield : '')], ['Taille', effSize(u)]].map(([l, v, raw]) => `<span><i>${l}</i>${raw ? v : esc(v)}</span>`).join('')}</div>${fxBoxHTML(u)}`;
   if (mine && u.loc !== 'dead'){
     if (S.actOpen && S.actOpen.uid === u.id){ h += actOpenHTML(true); }
     else if (act && tElig(u) && !u.act[S.phase]){
@@ -5965,7 +5973,7 @@ function draftHelpHTML(){
     <p class="small muted" style="margin:6px 0 0">Source : guide officiel de jeu organisé (Organised Play v1.0, page 9).</p></details>`;
 }
 /* ================= version de l'app, en bas de l'onglet Règles (remplie au build) ================= */
-var APP_VERSION = '2026-12-18b';
+var APP_VERSION = '2026-12-18c';
 (function(){ const _rr = renderRules; renderRules = function(){ return _rr.apply(this, arguments) + `<p class="small muted appver" style="text-align:center;margin:18px 0 6px">Aide de jeu · version ${APP_VERSION} · base v${esc(DB.metadata.database_version)}</p>`; }; })();
 /* ================= fenêtre d'unité : garder la position et les replis ouverts autour d'un paiement ================= */
 var T_KEEP = null;
@@ -6065,7 +6073,7 @@ function fxActive(u){
     fxParse(a.text).forEach((x, i) => { const id = e.id + ':' + i; if (F.off[id]) return;
       out.push(Object.assign({id, uid:u.id, src:e.name, paid, man:false}, x)); });
   });
-  F.man.filter(m => m.uid === u.id).forEach(m => out.push(Object.assign({id:m.id, uid:u.id, src:'Bonus manuel', paid:true, man:true}, m.fx)));
+  F.man.filter(m => m.uid === u.id).forEach(m => out.push(Object.assign({id:m.id, uid:u.id, src:m.fx.type === 'deb' ? 'Debuff adverse' : 'Bonus manuel', paid:true, man:true}, m.fx)));
   return out;
 }
 /* un effet compte s'il n'est pas conditionnel, ou si la condition est cochée ; usage unique : jusqu'à « Utilisé » */
@@ -6079,16 +6087,27 @@ function fxCondAuto(u, c){
 }
 const fxCondOn = (x, F) => !x.cond || (x.id in F.on ? !!F.on[x.id] : fxCondAuto(findU(x.uid), x.cond));
 const fxLive = (x, F) => x.type !== 'rem' && fxCondOn(x, F) && !(x.sel && x.sel.first) && !F.used[x.id];
+/* DEBUFF manuels (posés par l'adversaire) : le plus fort par caractéristique ; Armour/Hit : 5+ → 6+ */
+function debMax(u, stat, w){ const F = FXS(); return fxActive(u).filter(x => x.type === 'deb' && x.stat === stat && !F.off[x.id] && (!w || fxWeaponMatch(w, x.sel))).reduce((m, x) => Math.max(m, x.v), 0); }
+/* règle de base : une valeur cible reste entre 2+ et 6+, quel que soit le modificateur */
+const clampT = n => Math.max(2, Math.min(6, n));
+const plusN = v => { const m = String(v ?? '').match(/(\d+)\s*\+/); return m ? +m[1] : null; };
+function spdMod(u){ const F = FXS(); return fxActive(u).filter(x => x.type === 'spd' && fxLive(x, F)).reduce((m, x) => Math.max(m, x.v), 0) - debMax(u, 'speed'); }
 function effSpd(u){
   const d = udef(u), base = d && d.stats ? d.stats.speed : null; if (base == null) return base;
-  const F = FXS(), b = fxActive(u).filter(x => x.type === 'spd' && fxLive(x, F)).reduce((m, x) => Math.max(m, x.v), 0);
-  return base + b;
+  return Math.max(0, base + spdMod(u));
 }
 function spdTxt(u){
   const d = udef(u), s = d.stats; if (s.speed == null) return '–';
-  const F = FXS(), fx = fxActive(u).filter(x => x.type === 'spd' && fxLive(x, F)), b = fx.reduce((m, x) => Math.max(m, x.v), 0);
-  const v = (s.speed + b) + (s.speed_last_model ? '/' + (s.speed_last_model + b) : '') + '"';
-  return b ? `<b class="fxv" title="${esc(s.speed + '" + ' + b + ' (BUFF Speed)')}">${esc(v)}</b>` : esc(v);
+  const b = spdMod(u), f = n => Math.max(0, n + b);
+  const v = f(s.speed) + (s.speed_last_model ? '/' + f(s.speed_last_model) : '') + '"';
+  return b ? `<b class="${b > 0 ? 'fxv' : 'fxneg'}" title="${esc(s.speed + '" ' + (b > 0 ? '+ ' : '− ') + Math.abs(b))}">${esc(v)}</b>` : esc(v);
+}
+function effArmN(u){ const d = udef(u), n = plusN(d.stats.armour); return n == null ? n : clampT(n + debMax(u, 'armour')); }
+function armTxt(u){
+  const d = udef(u), a = d.stats.armour, x = debMax(u, 'armour'), n = plusN(a);
+  if (!x || n == null) return esc(a); const v = clampT(n + x);
+  return v === n ? `<span title="${esc('DEBUFF Armour (' + x + ') sans effet : déjà à 6+')}">${esc(a)}</span>` : `<b class="fxneg" title="${esc(a + ' · DEBUFF Armour (' + x + ')' + (v < n + x ? ' · plafond 6+' : ''))}">${v}+</b>`;
 }
 /* applique les bonus aux armes (non conditionnels ou cochés, hors usage unique) */
 function fxWeaponMatch(w, sel){
@@ -6100,10 +6119,18 @@ function fxWeaponMatch(w, sel){
   return sel.names.some(n => { const x = fxNorm(n); return x && (x === nk || x === nn || nn.endsWith(x) || nk.endsWith(x)); });
 }
 function fxApplyW(u, ws){
-  if (!u || !S || !S.spent) return ws; const F = FXS(), fx = fxActive(u).filter(x => x.type === 'wkw' && fxLive(x, F)); if (!fx.length) return ws;
+  if (!u || !S || !S.spent) return ws; const F = FXS(), all = fxActive(u), fx = all.filter(x => x.type === 'wkw' && fxLive(x, F));
+  const deb = all.filter(x => x.type === 'deb' && (x.stat === 'hit' || x.stat === 'range') && !F.off[x.id]);
+  if (!fx.length && !deb.length) return ws;
   return ws.map(w0 => {
-    const mine = fx.filter(x => fxWeaponMatch(w0, x.sel)); if (!mine.length) return w0;
+    const mine = fx.filter(x => fxWeaponMatch(w0, x.sel)), md = deb.filter(x => fxWeaponMatch(w0, x.sel)); if (!mine.length && !md.length) return w0;
     const w = Object.assign({}, w0, {keywords:(w0.keywords || []).slice()}); w.fxKw = []; w.fxSrc = [];
+    if (md.length){ w.debTxt = [];
+      const h = md.filter(x => x.stat === 'hit').reduce((m, x) => Math.max(m, x.v), 0), hn = plusN(w.hit);
+      if (h && hn != null){ const v = clampT(hn + h); if (v !== hn){ w.hit = v + '+'; w.fxHit = h; } w.debTxt.push(v === hn ? 'Hit déjà à 6+ : sans effet' : 'Hit ' + w.hit + (v < hn + h ? ' (plafond 6+)' : '')); }
+      const r = md.filter(x => x.stat === 'range').reduce((m, x) => Math.max(m, x.v), 0);
+      if (r && w.rng !== 'E' && !isNaN(+w.rng)){ w.rng = Math.max(0, +w.rng - r); w.fxRngM = r; w.keywords = w.keywords.filter(k => !/^LONG RANGE/i.test(normKw(k))); w.debTxt.push('portée −' + r + '", sans LONG RANGE'); }
+      if (!w.debTxt.length) delete w.debTxt; }
     const best = {};
     mine.forEach(x => { const k = x.kw, v = x.x; const n = parseFloat(v); if (!best[k] || (n > parseFloat(best[k].x))) best[k] = x; });
     Object.values(best).forEach(x => {
@@ -6126,7 +6153,14 @@ function fxSelTxt(sel){
   if (sel.all && !p.length) p.push('toutes ses armes');
   return (sel.first ? 'première arme utilisée' + (p.length && !sel.all ? ' (' + p.join(', ') + ')' : '') : p.join(' + '));
 }
+const DEB_LBL = {speed:'Speed', armour:'Armour', hit:'Hit', range:'Range'};
 function fxLabel(x){
+  if (x.type === 'deb'){ if (x.stat === 'rem') return 'DEBUFF : ' + x.txt;
+    const b = 'DEBUFF ' + DEB_LBL[x.stat] + ' (' + x.v + ')';
+    if (x.stat === 'speed') return b + ' : Speed −' + x.v;
+    if (x.stat === 'armour') return b + ' : Armure +' + x.v + ' (ex. 5+ → ' + clampT(5 + x.v) + '+, jamais au-delà de 6+)';
+    return b + ' · ' + fxSelTxt(x.sel) + (x.stat === 'range' ? ', sans LONG RANGE' : '');
+  }
   if (x.type === 'spd') return 'Speed +' + x.v + ' (BUFF Speed)';
   if (x.type === 'wkw') return x.kw + (x.x != null ? ' (' + x.x + ')' : '') + ' · ' + fxSelTxt(x.sel);
   return x.txt;
@@ -6134,12 +6168,12 @@ function fxLabel(x){
 function fxBoxHTML(u){
   if (!u || u.loc !== 'table') return '';
   const F = FXS(), L = fxActive(u);
-  const add = `<button class="btn small ghost" data-fxadd="${u.id}">+ Bonus manuel</button>`;
+  const add = `<span class="fxadds"><button class="btn small ghost" data-fxadd="${u.id}">+ Bonus manuel</button>${u.side !== 'o' ? `<button class="btn small ghost fxdebb" data-fxdeb="${u.id}">− Debuff</button>` : ''}</span>`;
   if (!L.length) return `<div class="fxbox fxempty">${add}</div>`;
   const row = x => {
     const first = x.sel && x.sel.first, done = F.used[x.id], on = fxCondOn(x, F);
-    const dur = x.type === 'rem' ? 'rappel, rien ne change' : x.paid ? 'jusqu’à la fin du round' : 'durée non précisée sur la carte';
-    return `<div class="fxrow ${x.type === 'rem' ? 'fxrem' : ''} ${done || !on ? 'fxoff' : ''}">
+    const dur = x.type === 'deb' ? 'jusqu’à la fin du round' : x.type === 'rem' ? 'rappel, rien ne change' : x.paid ? 'jusqu’à la fin du round' : 'durée non précisée sur la carte';
+    return `<div class="fxrow ${x.type === 'rem' ? 'fxrem' : ''} ${x.type === 'deb' ? 'fxdeb' : ''} ${done || !on ? 'fxoff' : ''}">
       <div class="fxtxt"><b>${x.type === 'rem' ? 'Rappel : ' : first ? 'Prochaine arme : ' : ''}${linkify(fxLabel(x))}</b>
       <span class="small muted">${esc(x.src)} · ${dur}${x.cond ? ' · condition : <i>' + esc(x.cond) + '</i>' : ''}</span></div>
       <span class="fxbtns">${x.cond ? `<label class="chk small"><input type="checkbox" data-fxon="${esc(x.id)}" ${on ? 'checked' : ''}> remplie</label>` : ''}
@@ -6154,6 +6188,15 @@ function fxFirstHTML(u, ph){
     .filter(x => x.sel.all || x.sel.names.length || (ph === 'ASSAULT' ? x.sel.ranged : x.sel.cc));
   return L.length ? `<div class="fxfirst">${L.map(x => `<div><b>Prochaine arme : ${linkify(x.kw + (x.x != null ? ' (' + x.x + ')' : ''))}</b> <span class="small muted">${esc(x.src)}</span> <button class="btn small" data-fxuse="${esc(x.id)}">Utilisé</button></div>`).join('')}</div>` : '';
 }
+/* debuff manuel (posé par l'adversaire sur ton unité) */
+function fxDebHTML(u){
+  return `<div class="paysheet fxman"><h3>Debuff reçu</h3><p class="small muted">${esc(unitName(u))} · retiré à la fin du round</p>
+    <label class="lbl" for="fxDS">Caractéristique</label><select id="fxDS"><option value="speed">Speed (DEBUFF Speed)</option><option value="armour">Armure (DEBUFF Armour)</option><option value="hit">Hit des armes (DEBUFF Hit)</option><option value="range">Portée des armes de tir (DEBUFF Range)</option><option value="rem">Autre (texte)</option></select>
+    <div class="row fxmrow"><label class="small">Valeur <input id="fxDV" type="number" min="1" max="12" value="1" inputmode="numeric"></label>
+    <label class="small">Armes (Hit) <select id="fxDW"><option value="all">toutes</option><option value="ranged">tir</option><option value="cc">corps à corps</option></select></label></div>
+    <label class="lbl" for="fxDT">Texte (pour « Autre »)</label><input id="fxDT" type="text" maxlength="120" placeholder="ex. ne peut pas faire de Charge">
+    <div class="row" style="margin-top:12px"><button class="btn pri" data-fxdebgo="${u.id}">Ajouter le debuff</button><button class="btn ghost" data-fxmanx="1">Annuler</button></div></div>`;
+}
 /* bonus manuel */
 const FX_MAN = [['spd', 'Speed (BUFF Speed)'], ['PRECISION', 'PRECISION'], ['CRITICAL HIT', 'CRITICAL HIT'], ['ANTI-EVADE', 'ANTI-EVADE'], ['BUFF RoA', 'RoA (BUFF RoA)'], ['BUFF Range', 'Portée (BUFF Range)'], ['rem', 'Autre (rappel texte)']];
 function fxManHTML(u){
@@ -6166,12 +6209,20 @@ function fxManHTML(u){
     <div class="row" style="margin-top:12px"><button class="btn pri" data-fxmango="${u.id}">Ajouter</button><button class="btn ghost" data-fxmanx="1">Annuler</button></div></div>`;
 }
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-fxuse],[data-fxx],[data-fxadd],[data-fxmango],[data-fxmanx]'); if (!t) return;
+  const t = e.target.closest('[data-fxuse],[data-fxx],[data-fxadd],[data-fxmango],[data-fxmanx],[data-fxdeb],[data-fxdebgo]'); if (!t) return;
   e.stopPropagation(); e.preventDefault();
   const d = t.dataset, F = FXS();
   if (d.fxuse){ F.used[d.fxuse] = !F.used[d.fxuse]; save(); render(); return; }
   if (d.fxx){ const i = F.man.findIndex(m => m.id === d.fxx); if (i >= 0) F.man.splice(i, 1); else F.off[d.fxx] = true; save(); render(); toast('Effet retiré.'); return; }
   if (d.fxadd){ const u = findU(d.fxadd); if (!u) return; POP.stack.push({html:fxManHTML(u)}); renderPop(); if (pop) pop.classList.add('wide', 'tpop'); return; }
+  if (d.fxdeb){ const u = findU(d.fxdeb); if (!u) return; POP.stack.push({html:fxDebHTML(u)}); renderPop(); if (pop) pop.classList.add('wide', 'tpop'); return; }
+  if (d.fxdebgo){ const u = findU(d.fxdebgo); if (!u) return;
+    const st = $('#fxDS').value, v = Math.max(1, Math.min(12, parseInt($('#fxDV').value, 10) || 1)), w = $('#fxDW').value, txt = ($('#fxDT').value || '').trim();
+    if (st === 'rem' && !txt){ toast('Écris le texte du debuff.'); return; }
+    const sel = st === 'range' ? {all:false, ranged:true, cc:false, names:[], first:false} : {all:w === 'all', ranged:w === 'ranged', cc:w === 'cc', names:[], first:false};
+    const fx = st === 'rem' ? {type:'deb', stat:'rem', txt, v:0} : {type:'deb', stat:st, v, sel};
+    F.man.push({id:'d' + Date.now().toString(36), uid:u.id, fx});
+    POP.stack.pop(); renderPop(); save(); render(); toast('Debuff ajouté : ' + fxLabel(fx) + '.'); return; }
   if (d.fxmanx){ POP.stack.pop(); renderPop(); render(); return; }
   if (d.fxmango){ const u = findU(d.fxmango); if (!u) return;
     const k = $('#fxT').value, v = Math.max(1, Math.min(12, parseInt($('#fxV').value, 10) || 1)), w = $('#fxW').value, first = $('#fxF').checked, txt = ($('#fxTxt').value || '').trim();
