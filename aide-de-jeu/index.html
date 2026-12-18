@@ -1249,6 +1249,9 @@ function linkifyDOM(root){
 const PAY = {holder:null, key:null, sel:[], red:[]};
 const usedOf = (h, k) => S.used[h + ':' + k];
 /* activation en cours (la tienne) : sert aux limites de la FAQ v1.4 sur les Réactions */
+/* « Once per Game » : compteur qui survit aux fins de round (S.usedGame) */
+const oncePG = a => /Once per Game/i.test((a && a.text) || '');
+const usedGameOf = (h, k) => (S.usedGame || {})[h + ':' + k];
 const actKey = () => S.actOpen ? S.actOpen.uid + ':' + S.phase + ':' + S.round : null;
 function reactWarn(a){
   const k = actKey(); if (!a || a.type !== 'REACTION' || !k) return '';
@@ -1265,6 +1268,7 @@ function reducers(a, holder){ // capacités de ta liste qui peuvent réduire un 
 }
 function startUse(holder, a){
   const n = costVal(a), rep = /REPEATABLE/.test(a.text||'');
+  if (oncePG(a) && usedGameOf(holder, a.key)){ toast('Une fois par partie : déjà utilisée au round ' + usedGameOf(holder, a.key).r + '.'); return; }
   if (usedOf(holder, a.key) && !rep){ toast('Déjà utilisée ce round par cette unité.'); return; }
   if (rep && usedOf(holder, a.key) && actKey() && usedOf(holder, a.key).act === actKey()){ toast('REPEATABLE : une seule fois par activation (FAQ v1.4). Elle sera de nouveau utilisable à une autre activation.'); return; }
   const blk = burrowBlock(holder, a) || extrasBlock(holder, a); if (blk){ toast(blk); return; }
@@ -1317,6 +1321,7 @@ function recordUse(holder, a, cards, amount, red){
   S.spent = S.spent || [];
   const uid = findU(holder) ? holder : (S.actOpen && S.actOpen.uid) || (typeof T !== 'undefined' && T.open) || U.sel || null;  /* unité qui a profité de la carte */
   S.spent.push({id:Date.now().toString(36) + Math.random().toString(36).slice(2, 5), r:S.round, p:S.phase, holder, key:a.key, name:nm(a.key, a), who, cards, amount, red, uid, act:actKey(), react:a.type === 'REACTION'});
+  if (oncePG(a)){ S.usedGame = S.usedGame || {}; S.usedGame[k] = {r:S.round, e:S.spent[S.spent.length - 1].id}; }
   const stT = statusTarget(holder, a), stS = stT ? snapSt(stT, stKeysOf(a)) : null; const bur = statusFromAbility(holder, a); if (stT) S.spent[S.spent.length - 1].bur = {uid:stT.id, prev:stS};
   const xMsg = extrasFromAbility(holder, a, S.spent[S.spent.length - 1]);
   logA((who ? who + ' : ' : '') + nm(a.key, a) + (amount ? ` (−${amount} ${RES()} : ${cards.map(id => nm(S.cards.find(c => c.id === id).key, cardDef(S.cards.find(c => c.id === id)))).join(', ')})` : ''), 'ab');
@@ -1337,7 +1342,8 @@ function refund(id){
   const e = S.spent[i];
   e.cards.forEach(cid => { const c = S.cards.find(x => x.id === cid); if (c) c.ready = true; });
   (e.red || []).forEach(rk => { const [h, k] = rk.split('|'); delete S.used[h + ':' + k]; });
-  const k = e.holder + ':' + e.key; if (S.used[k]){ S.used[k].n--; if (S.used[k].n <= 0) delete S.used[k]; }
+  const k = e.holder + ':' + e.key; if (S.usedGame && S.usedGame[k] && S.usedGame[k].e === e.id) delete S.usedGame[k];
+  if (S.used[k]){ S.used[k].n--; if (S.used[k].n <= 0) delete S.used[k]; }
   if (e.bur){ const bu = findU(e.bur.uid); if (bu) Object.assign(bu, e.bur.prev); }
   if (e.tok) delTok(e.tok); if (e.sum) undoSummon(e); if (e.msum && typeof sumUndoAbility === 'function') sumUndoAbility(e); if (e.worm && S.worm) delete S.worm.me; if (e.turret && S.turret) delete S.turret.me; if (e.pylon && S.pylon) delete S.pylon.me;
   S.spent.splice(i, 1); logA('Annulé : ' + e.name + (e.who ? ' (' + e.who + ')' : ''), 'ab'); save();
@@ -3585,7 +3591,7 @@ function renderAttack(){
       <label class="chk"><input type="checkbox" id="f_tStat" ${f.tStat ? 'checked' : ''}> Cible STATIONARY</label>
       <label class="chk"><input type="checkbox" id="f_shOn" ${f.shOn ? 'checked' : ''}> Encore Shielded</label>${(() => { const sn = shieldNotes(defenderUnit()); return sn.length ? `<div class="note small" style="margin-top:6px;width:100%"><b>Réactions possibles (Shielded)</b><br>${sn.join('<br>')}</div>` : ''; })()}
       <label class="chk"><input type="checkbox" id="f_grant" ${f.grant ? 'checked' : ''}> Evade accordé (HIDDEN, capacité…)</label></div>
-    ${f.tAb && f.tAb.length ? `<details style="margin-top:8px"><summary class="small">Capacités du défenseur à vérifier (${f.tAb.length})</summary><div class="ablist">${f.tAb.map(a => abHTML('x', a, {noUse:true})).join('')}</div></details>` : ''}
+    ${typeof firstToughTxt === 'function' && firstToughTxt(defenderUnit() || f.tAb) ? `<p class="note warn" style="margin:8px 0 0">${esc(firstToughTxt(defenderUnit() || f.tAb))}</p>` : ''}${f.tAb && f.tAb.length ? `<details style="margin-top:8px"><summary class="small">Capacités du défenseur à vérifier (${f.tAb.length})</summary><div class="ablist">${f.tAb.map(a => abHTML('x', a, {noUse:true})).join('')}</div></details>` : ''}
   </div></div>
   <div class="panel"><h2>Pas à pas</h2><div class="pipe" id="pipe"></div></div>`;
 }
@@ -4584,6 +4590,7 @@ const tCostLbl = (a, card) => { const ct = costTxt(a), n = costVal(a);
   return n ? `(${esc(ct)})` : '(gratuit)'; };
 function tAbState(holder, a, card){
   const us = S.used[holder + ':' + a.key], rep = /REPEATABLE/.test(a.text || '');
+  if (typeof oncePG === 'function' && oncePG(a) && usedGameOf(holder, a.key)) return 'used1';
   if (us && !rep) return 'used';
   if (card){ const c = S.cards.find(x => x.id === holder); if (c && !c.ready) return 'used'; }
   if (tAbBlock(holder, a)) return 'blk';
@@ -4598,7 +4605,7 @@ function tAbRow(holder, a, card, passive){
   ABREG[holder + '|' + a.key] = [holder, a];
   const st = passive ? 'pas' : tAbState(holder, a, card);
   const btn = passive ? '' : st === 'ok' ? `<button class="btn ${costVal(a) || card ? 'costbtn' : ''} tuse" data-tuse="${esc(holder)}|${esc(a.key)}">${costVal(a) ? '⚡ Payer' : 'Utiliser'}</button>`
-    : st === 'used' ? '<span class="pill ok">✓ utilisée</span>' : st === 'blk' ? '<span class="pill">pas maintenant</span>' : `<span class="pill warn">pas assez de ${esc(RES())}</span>`;
+    : st === 'used' ? '<span class="pill ok">✓ utilisée</span>' : st === 'used1' ? '<span class="pill ok">✓ déjà utilisée cette partie</span>' : st === 'blk' ? '<span class="pill">pas maintenant</span>' : `<span class="pill warn">pas assez de ${esc(RES())}</span>`;
   return `<div class="tab-ab ${st}"><div class="tab-h"><b>${esc(nm(a.key, a))}</b> <span class="tab-c">${passive ? (a.type === 'REACTION' ? '(réaction)' : '(passive)') : tCostLbl(a, card)}</span>${btn}</div>
     ${a.type !== 'PASSIVE' && a.phase === 'ANY' ? '<div class="tab-anyl"><span class="pill tab-any" title="Utilisable à n’importe quelle phase">Toute phase</span></div>' : ''}
     ${st === 'blk' ? `<div class="tab-why">${esc(tAbBlock(holder, a))}</div>` : ''}<div class="tab-tx" data-tclamp="1">${linkify(fr(a.text) || a.text || '')}</div></div>`;
@@ -5988,7 +5995,7 @@ function draftHelpHTML(){
     <p class="small muted" style="margin:6px 0 0">Source : guide officiel de jeu organisé (Organised Play v1.0, page 9).</p></details>`;
 }
 /* ================= version de l'app, en bas de l'onglet Règles (remplie au build) ================= */
-var APP_VERSION = '2026-12-18e';
+var APP_VERSION = '2026-12-18f';
 (function(){ const _rr = renderRules; renderRules = function(){ return _rr.apply(this, arguments) + `<p class="small muted appver" style="text-align:center;margin:18px 0 6px">Aide de jeu · version ${APP_VERSION} · base v${esc(DB.metadata.database_version)}</p>`; }; })();
 /* ================= fenêtre d'unité : garder la position et les replis ouverts autour d'un paiement ================= */
 var T_KEEP = null;
@@ -6101,7 +6108,7 @@ function fxCondAuto(u, c){
   return false;
 }
 const fxCondOn = (x, F) => !x.cond || (x.id in F.on ? !!F.on[x.id] : fxCondAuto(findU(x.uid), x.cond));
-const fxLive = (x, F) => x.type !== 'rem' && fxCondOn(x, F) && !(x.sel && x.sel.first) && !F.used[x.id];
+var fxLive = (x, F) => x.type !== 'rem' && fxCondOn(x, F) && !(x.sel && x.sel.first) && !F.used[x.id];
 /* DEBUFF manuels (posés par l'adversaire) : le plus fort par caractéristique ; Armour/Hit : 5+ → 6+ */
 function debMax(u, stat, w){ const F = FXS(); return fxActive(u).filter(x => x.type === 'deb' && x.stat === stat && !F.off[x.id] && (!w || fxWeaponMatch(w, x.sel))).reduce((m, x) => Math.max(m, x.v), 0); }
 /* règle de base : une valeur cible reste entre 2+ et 6+, quel que soit le modificateur */
@@ -6186,14 +6193,14 @@ function fxBoxHTML(u){
   const add = `<span class="fxadds"><button class="btn small ghost" data-fxadd="${u.id}">+ Bonus manuel</button>${u.side !== 'o' ? `<button class="btn small ghost fxdebb" data-fxdeb="${u.id}">− Debuff</button>` : ''}</span>`;
   if (!L.length) return `<div class="fxbox fxempty">${add}</div>`;
   const row = x => {
-    const first = x.sel && x.sel.first, done = F.used[x.id], on = fxCondOn(x, F);
-    const dur = x.type === 'deb' ? 'jusqu’à la fin du round' : x.type === 'rem' ? 'rappel, rien ne change' : x.paid ? 'jusqu’à la fin du round' : 'durée non précisée sur la carte';
+    const first = x.sel && x.sel.first, done = x.game ? g1Used(findU(x.uid), x.gk) : F.used[x.id], on = fxCondOn(x, F);
+    const dur = x.game ? (done ? 'déjà utilisé cette partie' : 'première attaque de la partie avec ' + x.wname + ', même si la cible n’est pas Armoured') : x.type === 'deb' ? 'jusqu’à la fin du round' : x.type === 'rem' ? 'rappel, rien ne change' : x.paid ? 'jusqu’à la fin du round' : 'durée non précisée sur la carte';
     return `<div class="fxrow ${x.type === 'rem' ? 'fxrem' : ''} ${x.type === 'deb' ? 'fxdeb' : ''} ${done || !on ? 'fxoff' : ''}">
       <div class="fxtxt"><b>${x.type === 'rem' ? 'Rappel : ' : first ? 'Prochaine arme : ' : ''}${linkify(fxLabel(x))}</b>
       <span class="small muted">${esc(x.src)} · ${dur}${x.cond ? ' · condition : <i>' + esc(x.cond) + '</i>' : ''}</span></div>
       <span class="fxbtns">${x.cond ? `<label class="chk small"><input type="checkbox" data-fxon="${esc(x.id)}" ${on ? 'checked' : ''}> remplie</label>` : ''}
       ${first ? `<button class="btn small" data-fxuse="${esc(x.id)}">${done ? 'Rétablir' : 'Utilisé'}</button>` : ''}
-      <button class="btn small ghost fxx" data-fxx="${esc(x.id)}" title="Retirer cet effet" aria-label="Retirer cet effet">✕</button></span></div>`;
+      ${x.game ? `<button class="btn small" data-fxg1="${esc(x.uid + '|' + x.gk)}">${done ? 'Rétablir' : 'Utilisé'}</button>` : `<button class="btn small ghost fxx" data-fxx="${esc(x.id)}" title="Retirer cet effet" aria-label="Retirer cet effet">✕</button>`}</span></div>`;
   };
   return `<div class="fxbox"><div class="fxh"><span class="lbl">Effets actifs</span>${add}</div>${L.map(row).join('')}</div>`;
 }
@@ -6251,6 +6258,60 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => {
   const t = e.target; if (!t.dataset || !t.dataset.fxon) return;
   const F = FXS(); F.on[t.dataset.fxon] = t.checked; save(); render();
+}, true);
+
+/* ================= une fois dans la partie (Magrail Munitions…) et rappels « premier jet d'Armure » ================= */
+/* passive « This Unit's first Attack in the game with its <arme> gains <MOT-CLÉ (X)> » : appliquée tant que la première attaque n'est pas faite */
+const G1_RE = /first Attack in the game with its ([A-Z][\w\-’' ]+?) gains? ((PIERCE [A-Za-z]+|PRECISION|CRITICAL HIT|ANTI-EVADE)\s*\((\d+)\))/i;
+function g1Of(u){
+  if (!u) return [];
+  return abilitiesOf(u).filter(a => a.type === 'PASSIVE' && G1_RE.test(a.text || '')).map(a => { const m = a.text.match(G1_RE);
+    return {type:'wkw', game:true, gk:a.key, id:'g:' + u.id + ':' + a.key, uid:u.id, kw:fxKwName(m[3]), x:m[4], cond:'', paid:true, man:false, src:nm(a.key, a),
+      sel:{all:false, ranged:false, cc:false, names:[m[1].trim()], first:false}, wname:m[1].trim()}; });
+}
+const g1Used = (u, k) => !!((u && u.g1) || {})[k];
+fxActive = (function(orig){ return function(u){ const L = orig(u); return u ? L.concat(g1Of(u)) : L; }; })(fxActive);
+/* une effet « une fois dans la partie » compte tant qu'il n'est pas consommé */
+fxLive = (function(orig){ return function(x, F){ if (x.game) return !g1Used(findU(x.uid), x.gk); return orig(x, F); }; })(fxLive);
+/* consommé à la fin de la première attaque de l'unité avec cette arme (Ranged Attack pour une arme de tir, Close Combat pour une arme de mêlée).
+   Pendant l'action, le bonus reste affiché ; « Annuler » l'action le garde. */
+function g1Due(u, kind){
+  return (kind === 'ranged' || kind === 'cc') ? g1Of(u).filter(x => !g1Used(u, x.gk)).filter(x => { const w = weaponsOf(u, true).find(w => fxWeaponMatch(w, x.sel)); const ph = w ? (w.phase || 'ASSAULT') : 'ASSAULT';
+    return (kind === 'ranged' && ph === 'ASSAULT') || (kind === 'cc' && ph === 'COMBAT'); }).map(x => [x.gk, x.src]) : [];
+}
+function g1Mark(u, L){ if (!u || !L || !L.length) return; u.g1 = u.g1 || {}; L.forEach(([k, src]) => { u.g1[k] = S.round; logA(unitName(u) + ' : ' + src + ' utilisé (première attaque de la partie)', 'act'); }); save(); }
+applyAct = (function(orig){ return function(u, kind, extra, opt){
+  const due = g1Due(u, kind);
+  const r = orig(u, kind, extra, opt);
+  if (due.length){ if (S.actOpen && S.actOpen.uid === u.id) S.actOpen.g1 = due; else g1Mark(u, due); }
+  return r;
+}; })(applyAct);
+endAct = (function(orig){ return function(u, kind, extra, txt){
+  const due = S.actOpen && S.actOpen.uid === (u && u.id) ? S.actOpen.g1 : null;
+  const r = orig(u, kind, extra, txt);
+  if (due) g1Mark(u, due);
+  return r;
+}; })(endAct);
+/* rappels : « TOUGH (X) on the first Armour Roll of each Activation / each Round » */
+function firstToughTxt(x){
+  const abs = Array.isArray(x) ? x : x ? abilitiesOf(x) : [];
+  const L = abs.filter(a => a.type === 'PASSIVE' && /TOUGH\s*\(\d+\) on the first Armour Roll/i.test(a.text || '')).map(a => {
+    const m = a.text.match(/TOUGH\s*\((\d+)\) on the first Armour Roll (of each Activation|each Round)/i); if (!m) return '';
+    return nm(a.key, a) + ' : TOUGH (' + m[1] + ') sur son premier jet d’Armure ' + (/Activation/i.test(m[2]) ? 'de chaque activation' : 'de chaque round'); }).filter(Boolean);
+  return L.length ? 'Rappel : ' + L.join(' ; ') + '.' : '';
+}
+fxBoxHTML = (function(orig){ return function(u){
+  let h = orig(u); if (!u || u.loc !== 'table') return h;
+  const t = firstToughTxt(u); if (!t) return h;
+  const note = `<div class="fxrow fxrem"><div class="fxtxt"><b>${linkify(t)}</b><span class="small muted">passif · rien ne change automatiquement</span></div></div>`;
+  if (/fxempty/.test(h)) return h.replace('<div class="fxbox fxempty">', '<div class="fxbox"><div class="fxh"><span class="lbl">Effets actifs</span>').replace(/<\/div>$/, '</div>' + note + '</div>');
+  return h.replace(/<\/div>$/, note + '</div>');
+}; })(fxBoxHTML);
+/* bouton Utilisé / Rétablir d'un effet « une fois dans la partie » */
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-fxg1]'); if (!t) return; e.stopPropagation(); e.preventDefault();
+  const [uid, k] = t.dataset.fxg1.split('|'), u = findU(uid); if (!u) return;
+  u.g1 = u.g1 || {}; if (u.g1[k]) delete u.g1[k]; else u.g1[k] = S.round; save(); render();
 }, true);
 </script>
 <script>
