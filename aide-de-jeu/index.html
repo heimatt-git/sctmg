@@ -1888,7 +1888,7 @@ function renderPhase(){
     <span class="row" style="gap:6px">${planBtn('small')}<span class="pill ${S.fpm === 'me' ? 'ok' : 'warn'}">Marqueur Premier joueur : ${S.fpm === 'me' ? 'toi' : 'adversaire'}</span></span></div>
     <p class="sub">${info.goal}</p><details ${U.seqOpen === false ? '' : 'open'} id="seqBox"><summary class="small">Déroulé de la phase</summary><ol class="seq">${info.seq.map(s => `<li><span>${s}</span></li>`).join('')}</ol>
     ${info.tip ? `<div class="note tip" style="margin-top:10px"><span class="lbl">Conseil</span>${esc(info.tip)}</div>` : ''}</details></div>`;
-  h += tokensPanel();
+  h += tokensPanel() + stukovTableHTML();
   if (p.id === 'start') h += renderStart();
   else if (p.id === 'score') h += renderScore();
   else h += adviceHTML() + renderActivation();
@@ -2580,7 +2580,7 @@ function renderActivationSimple(){
       <button class="btn" data-pass="me" ${S.passed.me ? 'disabled' : ''}>Je passe</button>
       <button class="btn" data-pass="opp" ${S.passed.opp ? 'disabled' : ''}>L’adversaire passe</button>
       ${S.firstPass[S.phase] ? `<span class="pill ok">Premier à passer : ${S.firstPass[S.phase] === 'me' ? 'toi' : 'adversaire'}</span>` : ''}</div>`;
-  if (oppTurnNow()) return renderOppTurn() + tCardsHTML() + tMineHTML() + tOppHTML();
+  if (oppTurnNow()) return renderOppTurn() + stukovTableHTML() + tCardsHTML() + tMineHTML() + tOppHTML();
   const u = null;
   let h = `<div class="cols"><div class="stack">
     ${S.passed.me && S.passed.opp ? '<div class="note"><span class="lbl">Phase terminée</span>Les deux joueurs ont passé : fais les rappels de fin de phase, puis touche la flèche pour continuer.</div>' : ''}
@@ -2996,7 +2996,7 @@ function tokLine(t){
   return `<b>${TOKNAME[t.kind]}</b> de ${who} : à la fin de chaque phase, gabarit BT centré sur le pion. Chaque unité touchée lance 3 dés + 1 par figurine touchée ; chaque ${th}+ : NON-LETHAL DAMAGE (1) en phase de Mouvement, 1 dégât en phase d’Assaut.`;
 }
 function tokensPanel(){
-  const ts = tokens(), wl = wormPanelHTML() + turretPanelHTML(); if (!ts.length && !wl) return '';
+  const ts = tokens(), wl = wormPanelHTML(); if (!ts.length && !wl) return '';   /* la tourelle de Stukov est dans l'encadré « Stukov » */
   return `<div class="panel tokp"><h2>Pions sur la table</h2><ul class="toklist">${wl}${ts.map(t => `<li><span>${tokLine(t)}</span><button class="btn ghost small" data-tokdel="${t.id}">Retirer</button></li>`).join('')}</ul></div>`;
 }
 const stormsNow = () => [1, 2].includes(S.phase) ? tokens().filter(t => /^storm/.test(t.kind)) : [];
@@ -4500,11 +4500,13 @@ function turretLine(side){
 }
 function turretPanelHTML(){
   let h = ['me', 'opp'].filter(turretOn).map(x => `<li><span>${turretLine(x)}</span><button class="btn ghost small" data-turretset="${x}|0">Détruite / retirée</button></li>`).join('');
-  if (oppStukov() && !turretOn('opp')) h += `<li><span>L’adversaire joue Stukov’s Forces.</span><button class="btn small" data-turretset="opp|1">Il pose son Infested Missile Turret</button></li>`;
+  /* Hostile Incubation : capacité active de la phase de Mouvement, jouée pendant une activation adverse */
+  if (oppStukov() && !turretOn('opp') && PH[S.phase].id === 'MOVEMENT' && typeof oppTurnNow === 'function' && oppTurnNow()) h += `<li><span>L’adversaire joue Stukov’s Forces.</span><button class="btn small" data-turretset="opp|1">Il pose son Infested Missile Turret</button></li>`;
   return h;
 }
 function stukovTableHTML(){
   if (!myStukov() && !oppStukov() && !turretOn('me') && !turretOn('opp')) return '';
+  if (!turretPanelHTML() && !S.units.concat(S.opp.units).some(isInf)) return '';
   const inf = S.units.concat(S.opp.units).filter(isInf);
   return `<div class="panel tpanel"><div class="tgh">Stukov</div><ul class="toklist">${turretPanelHTML()}</ul>
     ${inf.length ? `<p class="small" style="margin:6px 0 0"><b>INFESTATION</b> : ${inf.map(u => esc(unitName(u))).join(', ')}.</p>` : ''}</div>`;
@@ -5986,7 +5988,7 @@ function draftHelpHTML(){
     <p class="small muted" style="margin:6px 0 0">Source : guide officiel de jeu organisé (Organised Play v1.0, page 9).</p></details>`;
 }
 /* ================= version de l'app, en bas de l'onglet Règles (remplie au build) ================= */
-var APP_VERSION = '2026-12-18d';
+var APP_VERSION = '2026-12-18e';
 (function(){ const _rr = renderRules; renderRules = function(){ return _rr.apply(this, arguments) + `<p class="small muted appver" style="text-align:center;margin:18px 0 6px">Aide de jeu · version ${APP_VERSION} · base v${esc(DB.metadata.database_version)}</p>`; }; })();
 /* ================= fenêtre d'unité : garder la position et les replis ouverts autour d'un paiement ================= */
 var T_KEEP = null;
