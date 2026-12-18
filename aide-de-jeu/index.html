@@ -796,6 +796,27 @@ html:has(body > .backdrop),html:has(body > .pop.center),html:has(.kwsov){overflo
   .brand h1{order:4}
   .brand .tag{order:5}
 }
+/* bonus actifs (Speed, PRECISION…) */
+.fxv{color:var(--ok,#1f8a4c);font-weight:700}
+.fxk .kw{border-color:var(--ok,#1f8a4c);color:var(--ok,#1f8a4c);font-weight:700}
+.fxws{color:var(--ok,#1f8a4c);margin-top:2px}
+.fxbox{margin:8px 0;border:1px solid var(--line);border-left:3px solid var(--ok,#1f8a4c);border-radius:var(--r);padding:6px 8px;background:var(--sunk)}
+.fxbox.fxempty{border:0;background:none;padding:0;margin:4px 0;display:flex;justify-content:flex-end}
+.fxh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.fxrow{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px dashed var(--line)}
+.fxrow:first-of-type{border-top:0}
+.fxtxt{display:flex;flex-direction:column;gap:1px;min-width:0}
+.fxbtns{display:flex;align-items:center;gap:6px;flex:none;flex-wrap:wrap;justify-content:flex-end}
+.fxrow.fxoff .fxtxt{opacity:.55}
+.fxrow.fxrem .fxtxt b{font-weight:600}
+.fxx{min-width:32px}
+.fxfirst{border:1px dashed var(--ok,#1f8a4c);border-radius:var(--r);padding:6px 8px;margin:4px 0 8px;display:flex;flex-direction:column;gap:4px}
+.fxman select,.fxman input[type=text]{width:100%;margin:2px 0 8px}
+.fxman .fxmrow{gap:12px;margin:4px 0 8px}
+.fxman input[type=number]{width:64px}
+:root[data-skin="terran"] .fxv,:root[data-skin="terran"] .fxws{color:#5dffb0}
+:root[data-skin="terran"] .fxk .kw{border-color:#5dffb0;color:#5dffb0}
+:root[data-skin="terran"] .fxbox{border-left-color:#5dffb0}
 </style><style>.homelnk{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:6px;border:1px solid var(--line,#d0d8e1);color:inherit;text-decoration:none;font-size:16px;line-height:1;flex:none;align-self:center}.homelnk:hover{border-color:currentColor}</style></head><body>
 
 <div class="hud">
@@ -1543,7 +1564,7 @@ function chanceCharge(speed, dist, two){
 function missionAction(){ const m = mission(); if (m.scoring_model === 'sabotage') return 'sabotage'; if (m.scoring_model === 'opp_2' && m.additional.length) return 'gather'; return null; }
 
 function tree(u){
-  const d = udef(u), fly = isFlying(d), ph = PH[S.phase].id, sp = d.stats.speed, spl = d.stats.speed_last_model;
+  const d = udef(u), fly = isFlying(d), ph = PH[S.phase].id, sp = effSpd(u), spl = d.stats.speed_last_model ? d.stats.speed_last_model + (sp - d.stats.speed) : d.stats.speed_last_model;
   const spTxt = spl ? `${sp}" (${spl}" quand il ne reste qu’un modèle)` : sp + '"';
   const N = {};
   const A = (id, q, info, opts, auto, extra) => N[id] = Object.assign({id, q, info, opts, auto}, extra || {});
@@ -2376,14 +2397,14 @@ function regAb(holder, a){ ABREG[holder + '|' + a.key] = [holder, a]; return abH
 function weaponTable(ws){
   if (!ws.length) return '<p class="muted small">Aucune arme.</p>';
   return `<div class="tw"><table class="wp"><thead><tr><th>Arme</th><th>Ph.</th><th>Port.</th><th>Cible</th><th>RoA</th><th>Hit</th><th>Surge</th><th>Dmg</th></tr></thead><tbody>${
-    ws.map(w => `<tr><td><b>${esc(w.name)}</b>${(w.keywords||[]).length ? '<br>' + w.keywords.map(kwChip).join('') : ''}</td>
-      <td>${w.phase === 'COMBAT' ? 'CàC' : 'Tir'}</td><td class="num">${esc(w.rng === 'E' ? 'E' : w.rng + '"')}</td><td>${esc(w.target)}</td>
-      <td class="num">${esc(w.roa)}</td><td class="num">${esc(w.hit)}</td><td class="small">${w.s_dice ? esc(w.s_dice) + ' · ' + esc([].concat(w.surge_type||[]).join('/')) : '—'}</td><td class="num">${esc(w.dmg)}</td></tr>`).join('')
+    ws.map(w => `<tr><td><b>${esc(w.name)}</b>${(w.keywords||[]).length ? '<br>' + w.keywords.map(k => (w.fxKw || []).includes(k) ? '<span class="fxk">' + kwChip(k) + '</span>' : kwChip(k)).join('') : ''}${(w.fxSrc || []).length ? '<div class="fxws small">Bonus : ' + esc(w.fxSrc.join(', ')) + '</div>' : ''}</td>
+      <td>${w.phase === 'COMBAT' ? 'CàC' : 'Tir'}</td><td class="num ${w.fxRng ? 'fxv' : ''}">${esc(w.rng === 'E' ? 'E' : w.rng + '"')}</td><td>${esc(w.target)}</td>
+      <td class="num ${w.fxRoa ? 'fxv' : ''}">${esc(w.roa)}</td><td class="num">${esc(w.hit)}</td><td class="small">${w.s_dice ? esc(w.s_dice) + ' · ' + esc([].concat(w.surge_type||[]).join('/')) : '—'}</td><td class="num">${esc(w.dmg)}</td></tr>`).join('')
   }</tbody></table></div>`;
 }
-function statsHTML(def){
-  const s = def.stats, sp = s.speed == null ? '–' : (s.speed_last_model ? s.speed + '/' + s.speed_last_model : s.speed) + '"';   /* v24 : structures sans Speed */
-  return `<div class="stats">${[['Speed', sp],['Armure', s.armour],['Evade', s.evade],['PV', s.hp],['Bouclier', s.shield||'—'],['Taille', s.size]].map(([l, v]) => `<div><div class="lbl">${l}</div><div class="num">${esc(v)}</div></div>`).join('')}</div>`;
+function statsHTML(def, u){
+  const s = def.stats, sp = u && typeof spdTxt === 'function' ? spdTxt(u) : esc(s.speed == null ? '–' : (s.speed_last_model ? s.speed + '/' + s.speed_last_model : s.speed) + '"');   /* v24 : structures sans Speed */
+  return `<div class="stats">${[['Speed', sp],['Armure', s.armour],['Evade', s.evade],['PV', s.hp],['Bouclier', s.shield||'—'],['Taille', s.size]].map(([l, v]) => `<div><div class="lbl">${l}</div><div class="num">${l === 'Speed' ? v : esc(v)}</div></div>`).join('')}</div>`;
 }
 
 /* ================= armées ================= */
@@ -2446,7 +2467,7 @@ function unitFicheHTML(u){
     <h3 class="fiche-t">${esc(unitName(u))}</h3>
     <div class="small muted">${esc((d.combat_tags||[]).join(' · '))}${d.army_slot ? ' · ' + esc(d.army_slot) : ''}${u.side === 'o' ? ' · armée adverse' : ''}</div>
     <div class="row" style="margin-top:6px">${st}</div>
-    <h4 class="fiche-h">Caractéristiques</h4>${statsHTML(d)}
+    <h4 class="fiche-h">Caractéristiques</h4>${statsHTML(d, u)}
     ${ups.length ? `<h4 class="fiche-h">Améliorations</h4><div class="small">${ups.map(esc).join(' · ')}</div>` : ''}
     <h4 class="fiche-h">Armes</h4>${weaponTable(weaponsOf(u, true))}
     <h4 class="fiche-h">Capacités (${ab.length})</h4><div class="ablist">${ab.map(a => abHTML(u.id, Object.assign({}, a), {noUse:true})).join('') || '<p class="muted">Aucune capacité.</p>'}</div>
@@ -2457,7 +2478,7 @@ const ficheBtn = (u, cls) => `<button class="btn ${cls || 'small'}" data-fiche="
 
 /* ---- actions directes du mode simplifié ---- */
 function simpleActions(u){
-  const d = udef(u), fly = isFlying(d), ph = PH[S.phase].id, sp = d.stats.speed, cs = curSup(u);
+  const d = udef(u), fly = isFlying(d), ph = PH[S.phase].id, sp = effSpd(u), cs = curSup(u);
   const A = [];   // {label, act, x, note, cls, pl}
   const info = t => A.push({info: t});
   if (u.loc === 'dead'){ info('Unité détruite : elle ne peut plus agir.'); return A; }
@@ -2706,7 +2727,7 @@ function rapidPickHTML(){
 }
 /* actions du mode simplifié pour une unité BURROWED */
 function simpleActionsBur(u){
-  const ph = PH[S.phase].id, sp = udef(u).stats.speed, t = hasTunnel(u), A = [];
+  const ph = PH[S.phase].id, sp = effSpd(u), t = hasTunnel(u), A = [];
   const keep = t ? 'garde BURROWED (Tunneling Claws)' : 'retire BURROWED';
   if (ph === 'MOVEMENT'){
     if (u.engaged){
@@ -4724,8 +4745,8 @@ function tWpnLine(u, w, n){
   const who = n != null ? n + ' fig.' : w.specialist || (w.keywords || []).some(k => /^SPECIALIST$/i.test(k)) ? '1 fig.' : u.alive + ' fig.';
   const nr = nearTxt(w, 'r'), lk = nearTxt(w, 'lock');
   return `<div class="twp"><div class="twp-h"><b>${esc(w.name)}</b><span class="small muted">${who}</span></div>
-    <div class="twp-s mono">${w.rng === 'E' ? 'Mêlée (E)' : esc(w.rng) + '"'} · ${esc(w.target)} · RoA ${esc(w.roa)} · Hit ${esc(w.hit)}${sd} · Dmg ${esc(w.dmg)}</div>
-    ${kw.length ? `<div class="twp-k">${linkify(kw.join(' · '))}</div>` : ''}
+    <div class="twp-s mono">${w.rng === 'E' ? 'Mêlée (E)' : (w.fxRng ? '<b class="fxv">' + esc(w.rng) + '"</b>' : esc(w.rng) + '"')} · ${esc(w.target)} · RoA ${w.fxRoa ? '<b class="fxv">' + esc(w.roa) + '</b>' : esc(w.roa)} · Hit ${esc(w.hit)}${sd} · Dmg ${esc(w.dmg)}</div>
+    ${kw.length ? `<div class="twp-k">${linkify(kw.join(' · '))}</div>` : ''}${(w.fxSrc || []).length ? `<div class="small fxws">Bonus actif : ${esc([].concat(w.fxKw || [], w.fxRoa ? ['RoA +' + w.fxRoa] : [], w.fxRng ? ['portée +' + w.fxRng + '"'] : []).join(', '))} (${esc(w.fxSrc.join(', '))})</div>` : ''}
     ${nr ? `<div class="small">À ${NEAR_R(w)}" ou moins : ${linkify(nr)}</div>` : ''}${lk ? `<div class="small">Contre la cible verrouillée : ${linkify(lk)}</div>` : ''}</div>`;
 }
 function tWeaponsHTML(u, kind){
@@ -4744,7 +4765,7 @@ function tWeaponsHTML(u, kind){
       if (base && !rows.some(r => r[0].key === base.key)) rows.push([base, u.alive - 1]);
       rows.push([w, 1]);
     } else rows.push([w, null]); });
-  return `<div class="tsec twps"><div class="tsh">${t}</div>${rows.map(([w, n]) => tWpnLine(u, w, n)).join('') || '<p class="small muted">Aucune arme utilisable pour cette action.</p>'}
+  return `<div class="tsec twps"><div class="tsh">${t}</div>${typeof fxFirstHTML === 'function' ? fxFirstHTML(u, ph) : ''}${rows.map(([w, n]) => tWpnLine(u, w, n)).join('') || '<p class="small muted">Aucune arme utilisable pour cette action.</p>'}
     ${ko.length ? `<details class="tcardab"><summary>Pas utilisables maintenant (${ko.length})</summary>${ko.map(([w, r]) => `<div class="small muted" style="margin:4px 0"><b>${esc(w.name)}</b> : ${esc(r)}</div>`).join('')}</details>` : ''}</div>`;
 }
 function actOpenHTML(inSheet){
@@ -4826,7 +4847,7 @@ function tsheetHTML(u){
   const tags = tTags(u);
   let h = `<div class="tsheet"><div class="tsh1"><h3>${esc(unitName(u))}</h3><button class="btn small" data-tfiche="${u.id}">Fiche</button></div>
     <div class="small muted">${u.loc === 'res' ? 'En réserve' : u.loc === 'dead' ? 'Détruite' : 'Sur la table'} · ${act ? esc(PH[S.phase].t) : esc(PH[S.phase].t)}${mine ? '' : ' · armée adverse'}${tags.length ? ' · ' + tags.join(' · ') : ''}</div>${u.summoned ? '__SUMBOX__' : ''}
-    <div class="tstats">${[['Speed', d.stats.speed == null ? '–' : (d.stats.speed_last_model ? d.stats.speed + '/' + d.stats.speed_last_model : d.stats.speed) + '"'], ['Armure', d.stats.armour], ['Evade', d.stats.evade], ['PV', d.stats.hp + (d.stats.shield ? '+' + d.stats.shield : '')], ['Taille', effSize(u)]].map(([l, v]) => `<span><i>${l}</i>${esc(v)}</span>`).join('')}</div>`;
+    <div class="tstats">${[['Speed', spdTxt(u), 1], ['Armure', d.stats.armour], ['Evade', d.stats.evade], ['PV', d.stats.hp + (d.stats.shield ? '+' + d.stats.shield : '')], ['Taille', effSize(u)]].map(([l, v, raw]) => `<span><i>${l}</i>${raw ? v : esc(v)}</span>`).join('')}</div>${fxBoxHTML(u)}`;
   if (mine && u.loc !== 'dead'){
     if (S.actOpen && S.actOpen.uid === u.id){ h += actOpenHTML(true); }
     else if (act && tElig(u) && !u.act[S.phase]){
@@ -5250,7 +5271,7 @@ document.addEventListener('input', e => {
   if (t.dataset.r){ AT.r[t.dataset.r] = t.value === '' ? null : +t.value; const k = t.dataset.r; renderPipe(); const n = document.querySelector(`[data-r="${k}"]`); if (n){ n.focus(); const v = n.value; n.value = ''; n.value = v; } return; }
   if (U.tab === 'attack' && t.id && t.id.startsWith('f_') && t.type !== 'checkbox'){ readAtk(); renderPipe(); return; }
   if (t.id === 'chDist'){ U.chDist = +t.value; saveU(); const u = S.units.find(x => x.id === U.sel), d = udef(u), two = abilitiesOf(u).some(a => /roll 2D6 instead of D6/i.test(a.text||''));
-    $('#chP').textContent = pct(chanceCharge(d.stats.speed, +t.value, false)); if ($('#chP2')) $('#chP2').textContent = pct(chanceCharge(d.stats.speed, +t.value, true)); return; }
+    $('#chP').textContent = pct(chanceCharge(effSpd(u), +t.value, false)); if ($('#chP2')) $('#chP2').textContent = pct(chanceCharge(effSpd(u), +t.value, true)); return; }
   if (t.dataset.q){ const [sd, i] = t.dataset.q.split('|'); S.quarters[sd][+i] = Math.max(0, +t.value || 0); save(); clearTimeout(window._qT); window._qT = setTimeout(() => { if (!document.activeElement || !document.activeElement.dataset.q) render(); }, 250); return; }
   if (t.id === 'glq'){ U.q = t.value; saveU(); const pos = t.selectionStart; render(); const n = $('#glq'); n.focus(); n.setSelectionRange(pos, pos); return; }
 });
@@ -5944,7 +5965,7 @@ function draftHelpHTML(){
     <p class="small muted" style="margin:6px 0 0">Source : guide officiel de jeu organisé (Organised Play v1.0, page 9).</p></details>`;
 }
 /* ================= version de l'app, en bas de l'onglet Règles (remplie au build) ================= */
-var APP_VERSION = '2026-12-18a';
+var APP_VERSION = '2026-12-18b';
 (function(){ const _rr = renderRules; renderRules = function(){ return _rr.apply(this, arguments) + `<p class="small muted appver" style="text-align:center;margin:18px 0 6px">Aide de jeu · version ${APP_VERSION} · base v${esc(DB.metadata.database_version)}</p>`; }; })();
 /* ================= fenêtre d'unité : garder la position et les replis ouverts autour d'un paiement ================= */
 var T_KEEP = null;
@@ -5976,6 +5997,194 @@ window.addEventListener('click', e => {
   if (!(e.target.closest('#popClose,#popClose2') || e.target.id === 'popBd')) return;
   const r = T.reopen; if (!r) return;
   setTimeout(() => { if (!pop && T.reopen === r){ T.reopen = null; tOpen(r.id); } }, 0);
+}, true);
+/* ================= bonus actifs : effets des capacités utilisées (Speed, PRECISION…) ================= */
+/* Les effets sont lus dans le texte des capacités utilisées ce round (S.spent). Une capacité qui coûte des CP :
+   jusqu'à la fin du round. Gratuite : affichée jusqu'à la fin du round, durée non précisée, retirable à la main.
+   Les BUFF ne se cumulent pas : pour une même caractéristique, on garde le plus fort. */
+function FXS(){ if (!S.fx || S.fx.r !== S.round) S.fx = {r:S.round, on:{}, used:{}, off:{}, man:[]}; return S.fx; }
+const FX_KW = /(PRECISION|CRITICAL HIT|ANTI-EVADE|LONG RANGE|PIERCE [A-Za-z]+|BUFF RoA|BUFF ROA|BUFF Range|INSTANT|INDIRECT FIRE)\s*(\(([^)]*)\))?/g;
+const fxNorm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const fxKwName = k => k.replace(/^BUFF ROA$/i, 'BUFF RoA');
+function fxSentences(t){ return String(t || '').replace(/\s+/g, ' ').split(/(?<=\.)\s+(?=[A-Z])/).map(s => s.trim()).filter(Boolean); }
+/* sélection des armes d'une phrase : toutes, tir, corps à corps, nommées ; « first … used » = usage unique */
+function fxSel(s){
+  const first = /\bfirst\b[^.]*?\b(weapon|attack)\b/i.test(s) && !/first Armour Roll/i.test(s);
+  const sel = {all:false, ranged:false, cc:false, names:[], first};
+  if (/first (used )?Ranged Weapon|Ranged Weapons? (used )?gains?|its Ranged Weapons/i.test(s)) sel.ranged = true;
+  if (/first (used )?(Close Combat|Melee) Weapon|all Close Combat Weapons|Close Combat Weapons? gains?|all Close Combat Attacks/i.test(s)) sel.cc = true;
+  if (/first (used )?Melee or Ranged Weapon/i.test(s)){ sel.ranged = false; sel.cc = false; sel.all = true; }
+  if (/Close Combat Attack/i.test(s) && !sel.ranged) sel.cc = true;
+  if (/all (its |of its )?Weapons|first (used )?Weapon|first Weapon used|first used weapon|weapons gain/i.test(s) && !sel.ranged && !sel.cc) sel.all = true;
+  const m = s.match(/(?:This Unit's|its|Unit's)\s+(?:first Attack in the game with its\s+)?([A-Z][\w\-’' ]*?)(?:\s+weapons?)?(?:,| and all Close Combat| gains?| get)/);
+  if (m && !/^(first|all|Ranged|Close|Weapons?)\b/i.test(m[1])) m[1].split(/ and |, /).forEach(n => { n = n.replace(/\s+(weapons?|ranged weapon)$/i, '').trim(); if (n) sel.names.push(n); });
+  if (/first Attack in the game/i.test(s)) sel.first = true;
+  if (!sel.all && !sel.ranged && !sel.cc && !sel.names.length) sel.all = true;
+  return sel;
+}
+/* lit une capacité et renvoie ses effets pour l'unité qui en profite */
+function fxParse(text){
+  const out = []; let lastSelf = false; const useSelf = /Use before this Unit/i.test(text || '');
+  fxSentences(text).forEach(s0 => {
+    /* « …, and this Unit's Bane Blades get BUFF RoA (4) (when Empowered, BUFF RoA (6)) » : seule la partie sur cette unité compte */
+    const sub = s0.match(/[,;]\s*and (this Unit's [^.]*)/i); if (sub && !/^This Unit/i.test(s0)) s0 = sub[1].charAt(0).toUpperCase() + sub[1].slice(1);
+    const wh = s0.match(/\s*\(when ([^,()]+),\s*((?:[A-Z][A-Za-z\- ]+)\s*\((\d+)\))\)/i);
+    if (wh){ s0 = s0.replace(wh[0], ''); const k2 = wh[2].match(/^(.*?)\s*\((\d+)\)$/); if (k2){ const s2 = s0; out.push({type:'wkw', kw:fxKwName(k2[1].trim()), x:k2[2], sel:fxSel(s2), cond:'when ' + wh[1].trim()}); } }
+    let s = s0, cond = '';
+    const cm = s.match(/^(If|When|While|Whenever)\b([^,]+),\s*(.*)$/i);
+    if (cm){ cond = (cm[1] + cm[2]).trim(); s = cm[3]; }
+    const self = /^(This Unit|The active\b|Additionally|its\b|That Unit's first|the unit\b)/i.test(s) || /\bthis Unit'?s?\b/i.test(s) && !/Enemy Unit|another Friendly|Target|Select/i.test(s) || (/^(Additionally|its)\b/i.test(s) && lastSelf);
+    const other = /^(Use before|Use when|Select|Target|Set|Apply one|Calculate|All Weapons of Friendly Units|Immediately)/i.test(s0) || /that Friendly Unit|another Friendly|Friendly Units/i.test(s);
+    lastSelf = self && !other;
+    if (/for this roll|Armour Roll/i.test(s) && /TOUGH|DODGE/.test(s)){ if (useSelf || /^This Unit/i.test(s0)) out.push({type:'rem', txt:s0, cond:''}); return; }
+    if (/a Friendly Unit|Friendly Units/i.test(cond)){ return; }
+    if (!self || other){ if (/^(This Unit|The active)/i.test(s0) && /(TOUGH|DODGE|EVADE)/.test(s0)) out.push({type:'rem', txt:s0, cond:''}); return; }
+    let sp = s.match(/BUFF Speed\s*\((\d+)\)/i);
+    if (sp){ out.push({type:'spd', v:+sp[1], cond});
+      const alt = s.match(/or BUFF Speed\s*\((\d+)\) if ([^.,]+)/i); if (alt) out.push({type:'spd', v:+alt[1], cond:(cond ? cond + ' et ' : '') + 'if ' + alt[2].trim()}); }
+    if (/\bweapons?\b|\battacks?\b|Rifle|Cannon|Claws|Spines|Blades|K12|Gun|Flamethrower/i.test(s)){
+      const sel = fxSel(s); if (/declares a Ranged Attack/i.test(text || '') && sel.all && !/Melee or Ranged/i.test(s)){ sel.all = false; sel.ranged = true; }
+      const tgt = /target(ing|ed)?\b|against\b|more than \d+" away|Within \d+" of/i.test(s);
+      let m; FX_KW.lastIndex = 0;
+      while ((m = FX_KW.exec(s))){ const name = fxKwName(m[1]); if (/^BUFF Speed/i.test(name)) continue;
+        out.push({type:'wkw', kw:name, x:m[3] != null ? m[3].trim() : null, sel, cond: cond || (tgt ? s.replace(/^.*?(when|if|targeting)/i, '$1').slice(0, 90) : '')}); }
+    }
+  });
+  return out;
+}
+function fxAbOf(e){
+  const u = findU(e.holder); if (u) return abilitiesOf(u).find(a => a.key === e.key) || null;
+  const c = (S.cards || []).find(x => x.id === e.holder); return c ? cardAbilities(c).find(a => a.key === e.key) || null : null;
+}
+/* effets actifs d'une unité : capacités utilisées ce round + bonus manuels */
+function fxActive(u){
+  if (!u) return []; const F = FXS(), out = [];
+  (S.spent || []).filter(e => e.r === S.round).forEach(e => {
+    const to = findU(e.holder) ? e.holder : e.uid; if (to !== u.id) return;
+    const a = fxAbOf(e); if (!a) return; const paid = costVal(a) > 0;
+    fxParse(a.text).forEach((x, i) => { const id = e.id + ':' + i; if (F.off[id]) return;
+      out.push(Object.assign({id, uid:u.id, src:e.name, paid, man:false}, x)); });
+  });
+  F.man.filter(m => m.uid === u.id).forEach(m => out.push(Object.assign({id:m.id, uid:u.id, src:'Bonus manuel', paid:true, man:true}, m.fx)));
+  return out;
+}
+/* un effet compte s'il n'est pas conditionnel, ou si la condition est cochée ; usage unique : jusqu'à « Utilisé » */
+/* conditions connues de l'app : cochées d'office (SIEGE MODE, Stationary, Shielded) ; un choix manuel l'emporte */
+function fxCondAuto(u, c){
+  if (!u || !c) return false;
+  if (/SIEGE MODE/i.test(c)) return !!u.siege;
+  if (/Stationary/i.test(c)) return typeof isStat === 'function' ? !!isStat(u) : !!u.stat;
+  if (/Shielded/i.test(c)) return typeof isShielded === 'function' ? !!isShielded(u) : false;
+  return false;
+}
+const fxCondOn = (x, F) => !x.cond || (x.id in F.on ? !!F.on[x.id] : fxCondAuto(findU(x.uid), x.cond));
+const fxLive = (x, F) => x.type !== 'rem' && fxCondOn(x, F) && !(x.sel && x.sel.first) && !F.used[x.id];
+function effSpd(u){
+  const d = udef(u), base = d && d.stats ? d.stats.speed : null; if (base == null) return base;
+  const F = FXS(), b = fxActive(u).filter(x => x.type === 'spd' && fxLive(x, F)).reduce((m, x) => Math.max(m, x.v), 0);
+  return base + b;
+}
+function spdTxt(u){
+  const d = udef(u), s = d.stats; if (s.speed == null) return '–';
+  const F = FXS(), fx = fxActive(u).filter(x => x.type === 'spd' && fxLive(x, F)), b = fx.reduce((m, x) => Math.max(m, x.v), 0);
+  const v = (s.speed + b) + (s.speed_last_model ? '/' + (s.speed_last_model + b) : '') + '"';
+  return b ? `<b class="fxv" title="${esc(s.speed + '" + ' + b + ' (BUFF Speed)')}">${esc(v)}</b>` : esc(v);
+}
+/* applique les bonus aux armes (non conditionnels ou cochés, hors usage unique) */
+function fxWeaponMatch(w, sel){
+  const ph = w.phase || 'ASSAULT';
+  if (sel.all) return true;
+  if (sel.ranged && ph === 'ASSAULT') return true;
+  if (sel.cc && ph === 'COMBAT') return true;
+  const nk = fxNorm(w.key), nn = fxNorm(String(w.name || '').replace(/\s*\(rempl\..*$/, ''));
+  return sel.names.some(n => { const x = fxNorm(n); return x && (x === nk || x === nn || nn.endsWith(x) || nk.endsWith(x)); });
+}
+function fxApplyW(u, ws){
+  if (!u || !S || !S.spent) return ws; const F = FXS(), fx = fxActive(u).filter(x => x.type === 'wkw' && fxLive(x, F)); if (!fx.length) return ws;
+  return ws.map(w0 => {
+    const mine = fx.filter(x => fxWeaponMatch(w0, x.sel)); if (!mine.length) return w0;
+    const w = Object.assign({}, w0, {keywords:(w0.keywords || []).slice()}); w.fxKw = []; w.fxSrc = [];
+    const best = {};
+    mine.forEach(x => { const k = x.kw, v = x.x; const n = parseFloat(v); if (!best[k] || (n > parseFloat(best[k].x))) best[k] = x; });
+    Object.values(best).forEach(x => {
+      if (x.kw === 'BUFF RoA'){ const n = parseInt(x.x, 10) || 0; if (n && !isNaN(+w.roa)){ w.roa = +w.roa + n; w.fxRoa = n; } }
+      else if (x.kw === 'BUFF Range'){ const n = parseInt(x.x, 10) || 0; if (n && w.rng !== 'E' && !isNaN(+w.rng)){ w.rng = +w.rng + n; w.fxRng = n; } }
+      else { const lbl = x.kw + (x.x != null ? ' (' + x.x + ')' : ''), base = normKw(x.kw);
+        const i = w.keywords.findIndex(k => normKw(k).startsWith(base));
+        if (i >= 0){ const old = (String(w.keywords[i]).match(/\(([^)]*)\)/) || [])[1]; if (x.x != null && parseFloat(x.x) > parseFloat(old || 0)){ w.keywords[i] = lbl; w.fxKw.push(lbl); } }
+        else { w.keywords.push(lbl); w.fxKw.push(lbl); } }
+      if (w.fxSrc.indexOf(x.src) < 0) w.fxSrc.push(x.src);
+    });
+    return w;
+  });
+}
+weaponsOf = (function(orig){ return function(u, all){ return fxApplyW(u, orig(u, all)); }; })(weaponsOf);
+/* libellés */
+function fxSelTxt(sel){
+  if (!sel) return ''; const p = [];
+  if (sel.names.length) p.push(sel.names.join(', ')); if (sel.ranged) p.push('armes de tir'); if (sel.cc) p.push('armes de corps à corps');
+  if (sel.all && !p.length) p.push('toutes ses armes');
+  return (sel.first ? 'première arme utilisée' + (p.length && !sel.all ? ' (' + p.join(', ') + ')' : '') : p.join(' + '));
+}
+function fxLabel(x){
+  if (x.type === 'spd') return 'Speed +' + x.v + ' (BUFF Speed)';
+  if (x.type === 'wkw') return x.kw + (x.x != null ? ' (' + x.x + ')' : '') + ' · ' + fxSelTxt(x.sel);
+  return x.txt;
+}
+function fxBoxHTML(u){
+  if (!u || u.loc !== 'table') return '';
+  const F = FXS(), L = fxActive(u);
+  const add = `<button class="btn small ghost" data-fxadd="${u.id}">+ Bonus manuel</button>`;
+  if (!L.length) return `<div class="fxbox fxempty">${add}</div>`;
+  const row = x => {
+    const first = x.sel && x.sel.first, done = F.used[x.id], on = fxCondOn(x, F);
+    const dur = x.type === 'rem' ? 'rappel, rien ne change' : x.paid ? 'jusqu’à la fin du round' : 'durée non précisée sur la carte';
+    return `<div class="fxrow ${x.type === 'rem' ? 'fxrem' : ''} ${done || !on ? 'fxoff' : ''}">
+      <div class="fxtxt"><b>${x.type === 'rem' ? 'Rappel : ' : first ? 'Prochaine arme : ' : ''}${linkify(fxLabel(x))}</b>
+      <span class="small muted">${esc(x.src)} · ${dur}${x.cond ? ' · condition : <i>' + esc(x.cond) + '</i>' : ''}</span></div>
+      <span class="fxbtns">${x.cond ? `<label class="chk small"><input type="checkbox" data-fxon="${esc(x.id)}" ${on ? 'checked' : ''}> remplie</label>` : ''}
+      ${first ? `<button class="btn small" data-fxuse="${esc(x.id)}">${done ? 'Rétablir' : 'Utilisé'}</button>` : ''}
+      <button class="btn small ghost fxx" data-fxx="${esc(x.id)}" title="Retirer cet effet" aria-label="Retirer cet effet">✕</button></span></div>`;
+  };
+  return `<div class="fxbox"><div class="fxh"><span class="lbl">Effets actifs</span>${add}</div>${L.map(row).join('')}</div>`;
+}
+/* rappel au-dessus des armes pendant une action : bonus d'usage unique pas encore utilisés */
+function fxFirstHTML(u, ph){
+  const F = FXS(), L = fxActive(u).filter(x => x.type === 'wkw' && x.sel && x.sel.first && !F.used[x.id] && fxCondOn(x, F))
+    .filter(x => x.sel.all || x.sel.names.length || (ph === 'ASSAULT' ? x.sel.ranged : x.sel.cc));
+  return L.length ? `<div class="fxfirst">${L.map(x => `<div><b>Prochaine arme : ${linkify(x.kw + (x.x != null ? ' (' + x.x + ')' : ''))}</b> <span class="small muted">${esc(x.src)}</span> <button class="btn small" data-fxuse="${esc(x.id)}">Utilisé</button></div>`).join('')}</div>` : '';
+}
+/* bonus manuel */
+const FX_MAN = [['spd', 'Speed (BUFF Speed)'], ['PRECISION', 'PRECISION'], ['CRITICAL HIT', 'CRITICAL HIT'], ['ANTI-EVADE', 'ANTI-EVADE'], ['BUFF RoA', 'RoA (BUFF RoA)'], ['BUFF Range', 'Portée (BUFF Range)'], ['rem', 'Autre (rappel texte)']];
+function fxManHTML(u){
+  return `<div class="paysheet fxman"><h3>Bonus manuel</h3><p class="small muted">${esc(unitName(u))} · retiré à la fin du round</p>
+    <label class="lbl" for="fxT">Effet</label><select id="fxT">${FX_MAN.map(([k, l]) => `<option value="${esc(k)}">${esc(l)}</option>`).join('')}</select>
+    <div class="row fxmrow"><label class="small">Valeur <input id="fxV" type="number" min="1" max="12" value="1" inputmode="numeric"></label>
+    <label class="small">Armes <select id="fxW"><option value="all">toutes</option><option value="ranged">tir</option><option value="cc">corps à corps</option></select></label></div>
+    <label class="chk small"><input type="checkbox" id="fxF"> première arme utilisée seulement</label>
+    <label class="lbl" for="fxTxt">Texte (pour « Autre »)</label><input id="fxTxt" type="text" maxlength="120" placeholder="ex. TOUGH (1) sur le prochain jet d’Armure">
+    <div class="row" style="margin-top:12px"><button class="btn pri" data-fxmango="${u.id}">Ajouter</button><button class="btn ghost" data-fxmanx="1">Annuler</button></div></div>`;
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-fxuse],[data-fxx],[data-fxadd],[data-fxmango],[data-fxmanx]'); if (!t) return;
+  e.stopPropagation(); e.preventDefault();
+  const d = t.dataset, F = FXS();
+  if (d.fxuse){ F.used[d.fxuse] = !F.used[d.fxuse]; save(); render(); return; }
+  if (d.fxx){ const i = F.man.findIndex(m => m.id === d.fxx); if (i >= 0) F.man.splice(i, 1); else F.off[d.fxx] = true; save(); render(); toast('Effet retiré.'); return; }
+  if (d.fxadd){ const u = findU(d.fxadd); if (!u) return; POP.stack.push({html:fxManHTML(u)}); renderPop(); if (pop) pop.classList.add('wide', 'tpop'); return; }
+  if (d.fxmanx){ POP.stack.pop(); renderPop(); render(); return; }
+  if (d.fxmango){ const u = findU(d.fxmango); if (!u) return;
+    const k = $('#fxT').value, v = Math.max(1, Math.min(12, parseInt($('#fxV').value, 10) || 1)), w = $('#fxW').value, first = $('#fxF').checked, txt = ($('#fxTxt').value || '').trim();
+    let fx;
+    if (k === 'spd') fx = {type:'spd', v, cond:''};
+    else if (k === 'rem'){ if (!txt){ toast('Écris le texte du rappel.'); return; } fx = {type:'rem', txt, cond:''}; }
+    else fx = {type:'wkw', kw:k, x:String(v), cond:'', sel:{all:w === 'all', ranged:w === 'ranged', cc:w === 'cc', names:[], first}};
+    F.man.push({id:'m' + Date.now().toString(36), uid:u.id, fx});
+    POP.stack.pop(); renderPop(); save(); render(); toast('Bonus ajouté : ' + fxLabel(fx) + '.'); return; }
+}, true);
+document.addEventListener('change', e => {
+  const t = e.target; if (!t.dataset || !t.dataset.fxon) return;
+  const F = FXS(); F.on[t.dataset.fxon] = t.checked; save(); render();
 }, true);
 </script>
 <script>
