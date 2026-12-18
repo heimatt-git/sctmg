@@ -50,6 +50,8 @@ footer a{color:inherit}
 .backup button,.backup label.b{font-family:var(--f-display);font-weight:600;font-size:15px;border:1px solid var(--line);background:var(--sunk);color:var(--ink);border-radius:8px;padding:9px 14px;cursor:pointer}
 .backup button.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .backup .msg{font-size:14px;color:var(--ink)}
+/* ligne du haut : bouton de skin à droite */
+.toprow{display:flex;justify-content:flex-end;align-items:center;margin:0 0 18px}
 </style>
 <style>/* ---------- skin Terran commun (accueil, builder, règles en images) ---------- */
 .skinbtn{border:1px solid var(--line);background:var(--sunk,var(--surface-2,transparent));color:var(--ink);border-radius:6px;padding:6px 10px;min-height:32px;font-family:var(--f-display);font-weight:600;font-size:12px;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;cursor:pointer}
@@ -82,7 +84,8 @@ footer a{color:inherit}
 <body>
 <div class="wrap">
   <header>
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><p class="kicker">StarCraft: Tabletop Miniatures Game</p><button class="skinbtn" id="skinBtn" type="button" aria-pressed="false" title="Changer de skin">Skin Terran</button></div>
+    <div class="toprow"><button class="skinbtn" id="skinBtn" type="button" aria-pressed="false" title="Changer de skin">Skin Terran</button></div>
+    <p class="kicker">StarCraft: Tabletop Miniatures Game</p>
     <h1>Outils de jeu</h1>
     <p class="lead">Prépare ta liste, joue ta partie pas à pas et révise les règles en images. Tout fonctionne dans le navigateur, sur ordinateur comme sur téléphone.</p>
     <div class="races" aria-hidden="true"><span style="background:var(--zerg)"></span><span style="background:var(--terran)"></span><span style="background:var(--protoss)"></span></div>
@@ -122,7 +125,7 @@ footer a{color:inherit}
   <footer>
     <span>Outil de fan non officiel. StarCraft est une marque de Blizzard Entertainment ; le jeu de figurines est édité par Archon Studio.</span>
     <a href="StarCraft-TMG-Database.json">Base de données (JSON)</a>
-    <span class="appver">Version 2026-12-17e</span>
+    <span class="appver">Version 2026-12-18a</span>
   </footer>
 </div>
 <script>(function(){
