@@ -784,18 +784,29 @@ html:has(body > .backdrop),html:has(body > .pop.center),html:has(.kwsov){overflo
 /* capacité utilisable à n'importe quelle phase : badge sous le nom, sans déplacer le bouton */
 .tab-anyl{margin:-2px 0 6px}
 .tab-anyl .tab-any{font-size:12px;padding:1px 8px;white-space:nowrap}
+/* ligne du haut : accueil à gauche, skin à droite */
+.brand .skinbtn{margin-left:12px;align-self:center}
+.brand .brk{display:none}
+@media (max-width:700px){
+  .brand{flex:1 1 100%;flex-wrap:wrap;align-items:center;row-gap:2px}
+  .brand h1{margin:0}
+  .brand .homelnk{order:1}
+  .brand .skinbtn{order:2;margin-left:auto}
+  .brand .brk{display:block;order:3;flex-basis:100%;height:0}
+  .brand h1{order:4}
+  .brand .tag{order:5}
+}
 </style><style>.homelnk{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:6px;border:1px solid var(--line,#d0d8e1);color:inherit;text-decoration:none;font-size:16px;line-height:1;flex:none;align-self:center}.homelnk:hover{border-color:currentColor}</style></head><body>
 
 <div class="hud">
   <div class="wrap">
     <button class="hudline" id="hudLine" type="button" aria-expanded="false"></button>
     <div class="hud-top">
-      <div class="brand"><a class="homelnk" href="../" aria-label="Accueil" title="Accueil">⌂</a><h1>Console de partie</h1><span class="tag" id="raceTag">—</span></div>
+      <div class="brand"><a class="homelnk" href="../" aria-label="Accueil" title="Accueil">⌂</a><span class="brk"></span><h1>Console de partie</h1><span class="tag" id="raceTag">—</span><button class="skinbtn" id="skinBtn" type="button" aria-pressed="false" title="Changer de skin">Skin Terran</button></div>
       <div class="rounds" id="rounds" aria-label="Round"></div>
       <button class="modebtn" id="modeBtn" type="button" aria-pressed="false">Mode simplifié</button>
       <button class="modebtn" id="bigBtn" type="button" aria-pressed="false" title="Agrandir le texte">Texte +</button>
       <button class="modebtn" id="wakeBtn" type="button" aria-pressed="true" title="Garder l’écran allumé">Écran allumé</button>
-      <button class="skinbtn" id="skinBtn" type="button" aria-pressed="false" title="Changer de skin">Skin Terran</button>
       <button class="next" id="nextBtn">Phase suivante →</button>
     </div>
     <div class="steps" id="steps"></div>
@@ -5933,7 +5944,7 @@ function draftHelpHTML(){
     <p class="small muted" style="margin:6px 0 0">Source : guide officiel de jeu organisé (Organised Play v1.0, page 9).</p></details>`;
 }
 /* ================= version de l'app, en bas de l'onglet Règles (remplie au build) ================= */
-var APP_VERSION = '2026-12-17e';
+var APP_VERSION = '2026-12-18a';
 (function(){ const _rr = renderRules; renderRules = function(){ return _rr.apply(this, arguments) + `<p class="small muted appver" style="text-align:center;margin:18px 0 6px">Aide de jeu · version ${APP_VERSION} · base v${esc(DB.metadata.database_version)}</p>`; }; })();
 /* ================= fenêtre d'unité : garder la position et les replis ouverts autour d'un paiement ================= */
 var T_KEEP = null;
