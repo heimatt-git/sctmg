@@ -69,6 +69,9 @@ svg.d{width:100%;height:auto;display:block;border-radius:4px}
 .rq-c .lt{width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--surface);display:grid;place-items:center;font-family:var(--f-display);font-weight:700;font-size:13px}
 .rq-c .m{color:var(--muted);font-size:13px}
 .case{scroll-margin-top:16px}.case.flash{outline:3px solid var(--ok);outline-offset:2px}
+/* ligne du haut : accueil à gauche, skin à droite */
+.toprow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 10px}
+.toprow .tr-home{display:inline-flex;align-items:center;gap:6px}
 </style><style>/* ---------- skin Terran commun (accueil, builder, règles en images) ---------- */
 .skinbtn{border:1px solid var(--line);background:var(--sunk,var(--surface-2,transparent));color:var(--ink);border-radius:6px;padding:6px 10px;min-height:32px;font-family:var(--f-display);font-weight:600;font-size:12px;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;cursor:pointer}
 :root[data-skin="terran"]{
@@ -99,8 +102,9 @@ svg.d{width:100%;height:auto;display:block;border-radius:4px}
 </style><style>.homelnk{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:6px;border:1px solid var(--line,#d0d8e1);color:inherit;text-decoration:none;font-size:16px;line-height:1;flex:none;align-self:center}.homelnk:hover{border-color:currentColor}</style></head><body>
 
 <div class="wrap">
+  <div class="toprow"><span class="tr-home"><a class="homelnk" href="../" aria-label="Accueil" title="Accueil">⌂</a> <span style="color:var(--muted);font-size:13px">Accueil</span></span><button class="skinbtn" id="skinBtn" type="button" aria-pressed="false" title="Changer de skin">Skin Terran</button></div>
   <div class="psearch"><input id="rq" type="search" placeholder="Rechercher une règle : charge, HIDDEN, couvert, marqueur…" autocomplete="off" aria-label="Rechercher dans les règles"><div id="rqres"></div></div>
-  <p style="margin:0 0 10px"><a class="homelnk" href="../" aria-label="Accueil" title="Accueil">⌂</a> <span style="color:var(--muted);font-size:13px;vertical-align:middle">Accueil</span> <button class="skinbtn" id="skinBtn" type="button" aria-pressed="false" title="Changer de skin">Skin Terran</button></p><nav class="sheetnav" id="nav" aria-label="Planches"></nav>
+  <nav class="sheetnav" id="nav" aria-label="Planches"></nav>
   <div id="sheets"></div>
 </div>
 
