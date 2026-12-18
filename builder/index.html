@@ -339,6 +339,10 @@ button.group-h[aria-expanded="false"]>span:first-child::before{content:"▸ "}
 .draft .dr-in{display:flex;align-items:stretch;gap:8px}
 .draft .dr-in select{flex:1 1 auto;min-width:0;width:100%}
 .draft .dr-i{flex:none;width:44px;justify-content:center;padding:0;font-size:18px}
+/* ligne du haut : accueil à gauche, skin à droite */
+.toprow{flex:1 1 100%;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.brand .sub .sub2{display:block;font-size:.88em;opacity:.8;margin-top:1px}
+.top.compact .toprow{display:contents}
 </style>
 
 <style>[hidden]{display:none!important}body{margin:0}
@@ -466,8 +470,9 @@ button.group-h[aria-expanded="false"]>span:first-child::before{content:"▸ "}
 }
 </style><style>.homelnk{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:6px;border:1px solid var(--line,#d0d8e1);color:inherit;text-decoration:none;font-size:16px;line-height:1;flex:none;align-self:center}.homelnk:hover{border-color:currentColor}</style></head><body><div class="app" id="app" data-race="ZERG">
   <header class="top">
-    <div class="brand"><a class="homelnk" href="../" aria-label="Accueil" title="Accueil">⌂</a><span class="brand-mark">TMG</span><div><h1>Army Builder</h1><p class="sub" id="sub"></p></div></div>
-    <button class="skinbtn" id="skinBtn" type="button" aria-pressed="false" title="Changer de skin">Skin Terran</button><nav class="seg" id="races" role="tablist" aria-label="Race"></nav>
+    <div class="toprow"><a class="homelnk" href="../" aria-label="Accueil" title="Accueil">⌂</a><button class="skinbtn" id="skinBtn" type="button" aria-pressed="false" title="Changer de skin">Skin Terran</button></div>
+    <div class="brand"><div><h1>Army Builder</h1><p class="sub" id="sub"></p></div></div>
+    <nav class="seg" id="races" role="tablist" aria-label="Race"></nav>
     <nav class="seg" id="views" role="tablist" aria-label="Vue"></nav>
     <button class="hdtog" id="hdTog" type="button" aria-expanded="true" aria-label="Réduire le bandeau">▴</button>
   </header>
@@ -675,7 +680,7 @@ function missionChips(pool){const r=missionRounds(5);
 /* ---------- header ---------- */
 function renderHeader(){
   document.getElementById('app').dataset.race=state.race;
-  document.getElementById('sub').textContent=`App 2026-12-17e · base v${DB.metadata.database_version} · coûts ${DB.metadata.cost_table_version} · familles v${FAM.version}`;
+  {const sb=document.getElementById('sub');sb.textContent=`App 2026-12-18a · base v${DB.metadata.database_version}`;const s2=document.createElement('span');s2.className='sub2';s2.textContent=`coûts ${DB.metadata.cost_table_version} · familles v${FAM.version}`;sb.appendChild(s2);}
   document.getElementById('races').innerHTML=RACES.map(r=>`<button role="tab" class="r-${r}" aria-selected="${state.race===r}" data-act="race" data-v="${r}">${RLABEL[r]}</button>`).join('');
   document.getElementById('views').innerHTML=[['list','Liste'],['gen','Générer'],['collection','Collection']].map(([v,l])=>`<button role="tab" aria-selected="${state.view===v}" data-act="view" data-v="${v}">${l}</button>`).join('');
 }
