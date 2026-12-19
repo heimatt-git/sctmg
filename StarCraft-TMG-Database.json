@@ -3177,10 +3177,11 @@
        "mineral_cost": {
         "6": 0
        },
-       "upgrade_kind": "WEAPON_ADDED",
+       "for_weapon": "INFESTED_C_14_RIFLE",
+       "upgrade_kind": "WEAPON_REPLACEMENT",
        "display_name": "Wild Mutation",
-       "rules_note": "Tableau de coûts 24.11.2026 : 0 minéral (au lieu de 10). Carte v1.10.26 : « FOR Infested C-14 Rifle ». Arme de combat ajoutée sans retirer le fusil (décision de l'utilisateur du 26.11.2026, conservée).",
-       "weapon_added": {
+       "rules_note": "Tableau de coûts 24.11.2026 : 0 minéral (au lieu de 10). Carte v1.10.26 : « FOR Infested C-14 Rifle ». Remplace l’Infested C-14 Rifle (correction de l’utilisateur du 19.12.2026 ; avant : arme ajoutée).",
+       "weapon_replacement": {
         "rng": "E",
         "target": "Ground",
         "roa": 2,
