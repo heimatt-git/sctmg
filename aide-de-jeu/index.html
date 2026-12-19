@@ -1955,7 +1955,7 @@ function renderScore(){
   const usedNow = (h, a) => (S.used[h + ':' + a.key] && S.used[h + ':' + a.key].r === S.round) || (S.spent || []).some(e => e.r === S.round && e.holder === h && e.key === a.key);
   const eorAdd = (h, a) => { if (!eorTxt(a)) return; if (a.type !== 'PASSIVE' && !usedNow(h, a)) return;
     fx.push(`<div class="eor">${abHTML(h, a, {noUse:true})}</div>`); };
-  S.units.filter(u => u.loc === 'table').forEach(u => abilitiesOf(u).forEach(a => eorAdd(u.id, Object.assign({}, a, {src:unitName(u)}))));
+  S.units.filter(u => u.loc === 'table' || u.loc === 'res').forEach(u => abilitiesOf(u).forEach(a => { if (u.loc === 'res' && a.type === 'PASSIVE') return; eorAdd(u.id, Object.assign({}, a, {src:unitName(u) + (u.loc === 'res' ? ' (en réserve)' : '')})); }));   /* Shuttle : utilisée depuis la réserve */
   S.cards.forEach(c => cardAbilities(c).forEach(a => eorAdd(c.id, a)));
   const mine = S.units.filter(u => u.loc === 'table' && !isFlying(udef(u)));
   const theirs = S.opp.units.filter(u => u.loc === 'table' && !isFlying(udef(u)));
@@ -6010,7 +6010,7 @@ function draftHelpHTML(){
     <p class="small muted" style="margin:6px 0 0">Source : guide officiel de jeu organisé (Organised Play v1.0, page 9).</p></details>`;
 }
 /* ================= version de l'app, en bas de l'onglet Règles (remplie au build) ================= */
-var APP_VERSION = '2026-12-19b';
+var APP_VERSION = '2026-12-19c';
 (function(){ const _rr = renderRules; renderRules = function(){ return _rr.apply(this, arguments) + `<p class="small muted appver" style="text-align:center;margin:18px 0 6px">Aide de jeu · version ${APP_VERSION} · base v${esc(DB.metadata.database_version)}</p>`; }; })();
 /* ================= fenêtre d'unité : garder la position et les replis ouverts autour d'un paiement ================= */
 var T_KEEP = null;
@@ -6327,6 +6327,37 @@ document.addEventListener('click', e => {
   const t = e.target.closest('[data-fxg1]'); if (!t) return; e.stopPropagation(); e.preventDefault();
   const [uid, k] = t.dataset.fxg1.split('|'), u = findU(uid); if (!u) return;
   u.g1 = u.g1 || {}; if (u.g1[k]) delete u.g1[k]; else u.g1[k] = S.round; save(); render();
+}, true);
+
+/* ================= Bound by the Khala : rappel à la fin de l'activation ================= */
+const EOACT_RE = /At the end of the active Unit'?s Activation/i;
+function eoActList(k){
+  if (!k) return [];
+  return (S.spent || []).filter(e => e.r === S.round && e.act === k).map(e => ({e, a:fxAbOf(e)})).filter(x => x.a && EOACT_RE.test(x.a.text || ''));
+}
+actOpenHTML = (function(orig){ return function(inSheet){
+  const h = orig(inSheet); if (!h) return h;
+  const L = eoActList(actKey()); if (!L.length) return h;
+  const fr = t => (typeof TR !== 'undefined' && TR[t]) || t;
+  return `<div class="note warn" style="margin:6px 0"><span class="lbl">À la fin de cette activation</span>${L.map(x => `<b>${esc(x.e.name)}</b> : ${linkify(fr(x.a.text))}`).join('<br>')}</div>` + h;
+}; })(actOpenHTML);
+endAct = (function(orig){ return function(u, kind, extra, txt){
+  const L = eoActList(actKey());
+  const r = orig(u, kind, extra, txt);
+  if (L.length){
+    const ph = PH[S.phase].id;
+    const el = S.units.filter(x => x.id !== (u && u.id) && x.loc === 'table' && !x.act[S.phase] && tElig(x));
+    const names = L.map(x => x.e.name).join(', ');
+    logA(names + ' : active immédiatement une autre unité amie', 'act');
+    setTimeout(() => { openSheet(`<div class="paysheet"><h3>${esc(names)}</h3><p>Fin de l’activation de <b>${esc(unitName(u))}</b> : choisis une autre unité amie qui peut encore s’activer en phase ${esc(PH[S.phase].t)}, et active-la immédiatement.</p>
+      ${el.length ? `<div class="row" style="flex-wrap:wrap;gap:6px">${el.map(x => `<button class="btn" data-bbk="${esc(x.id)}">${esc(unitName(x))}</button>`).join('')}</div>` : '<p class="small muted">Aucune autre unité ne peut s’activer dans cette phase.</p>'}
+      <div class="row" style="margin-top:12px"><button class="btn ghost" id="popClose2">Plus tard</button></div></div>`); }, 120);
+  }
+  return r;
+}; })(endAct);
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-bbk]'); if (!t) return; e.stopPropagation(); e.preventDefault();
+  closePop(); S.oppTurn = false; save(); render(); tOpen(t.dataset.bbk);
 }, true);
 </script>
 <script>
