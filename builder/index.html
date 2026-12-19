@@ -680,7 +680,7 @@ function missionChips(pool){const r=missionRounds(5);
 /* ---------- header ---------- */
 function renderHeader(){
   document.getElementById('app').dataset.race=state.race;
-  {const sb=document.getElementById('sub');sb.textContent=`App 2026-12-19e · base v${DB.metadata.database_version}`;const s2=document.createElement('span');s2.className='sub2';s2.textContent=`coûts ${DB.metadata.cost_table_version} · familles v${FAM.version}`;sb.appendChild(s2);}
+  {const sb=document.getElementById('sub');sb.textContent=`App 2026-12-19f · base v${DB.metadata.database_version}`;const s2=document.createElement('span');s2.className='sub2';s2.textContent=`coûts ${DB.metadata.cost_table_version} · familles v${FAM.version}`;sb.appendChild(s2);}
   document.getElementById('races').innerHTML=RACES.map(r=>`<button role="tab" class="r-${r}" aria-selected="${state.race===r}" data-act="race" data-v="${r}">${RLABEL[r]}</button>`).join('');
   document.getElementById('views').innerHTML=[['list','Liste'],['gen','Générer'],['collection','Collection']].map(([v,l])=>`<button role="tab" aria-selected="${state.view===v}" data-act="view" data-v="${v}">${l}</button>`).join('');
 }
@@ -2012,7 +2012,8 @@ var PLAN = (function(){
   }
   /* blocs séparés (pour la pagination du PDF du builder) */
   function sections(ctx){ const h = build(ctx); const d = document.createElement('div'); d.innerHTML = h; return [...d.querySelectorAll('.plan-sec')].map(s => s.outerHTML); }
-  return {build, sections, supplyFor, DEFAULTS, NM};
+  function entries(ctx){ return deployment(ctx.units.map(profile), ctx.mission); }
+  return {build, sections, supplyFor, DEFAULTS, NM, entries};
 })();
 
 function planCtx(cls){const c=compute(),{R,L,F,race}=c;const cnt={};
@@ -2643,6 +2644,36 @@ function openDraftInfo(kind, i){
   tov.hidden = false; document.getElementById('tov-close').focus();
 }
 document.addEventListener('click', ev => { const b = ev.target.closest('[data-act="draft-info"]'); if (!b) return; ev.stopPropagation(); openDraftInfo(b.dataset.kind, +b.dataset.i ? 1 : 0); }, true);
+/* ---------- plan de jeu : raccourcis et comparaison des cartes de draft de la liste ---------- */
+function planDraftHTML(){
+  const L = curList(), d = draftOf(L), mis = d.mis.filter(Boolean), dep = d.dep.filter(Boolean);
+  if (!mis.length && !dep.length) return `<p class="tags" style="margin:6px 0 10px">Pas encore de cartes de draft pour cette liste : choisis-les dans la section « Cartes de draft » de la liste pour les comparer ici.</p>`;
+    const btns = mis.map(n => `<button type="button" class="btn sm" data-act="plan-draft-mis" data-v="${esc(n)}" ${n === state.misKey ? 'aria-pressed="true" style="font-weight:700"' : ''}>${esc(n)}</button>`).join(' ');
+  let h = mis.length ? `<div style="margin:6px 0 10px"><span class="tags">Tes missions de draft : </span>${btns}</div>` : '';
+  let body = '';
+  if (mis.length){
+    const ctx = planCtx(), M = mis.map(n => misList().find(x => x.name === n) || MISSIONS.find(x => x.name === n)).filter(Boolean);
+    const ent = m => { const c = Object.assign({}, ctx, {mission:{start:m.supply, inc:m.per_round, rounds:m.game_length, isDefault:false, name:m.name, scale:state.scale}}); return PLAN.entries(c); };
+    const R = M.map(ent), inR = (r, i) => { const x = r[i]; if (!x) return '–'; const s = x.ins.reduce((a, p) => a + p.sup, 0);
+      return x.ins.length ? `${x.ins.length} unité${x.ins.length > 1 ? 's' : ''} (supply ${s}) : ${esc(x.ins.map(p => p.u.name).join(', '))}` : 'aucune'; };
+    const it = (lab, v) => `<p style="margin:4px 0;font-size:13px"><b>${lab} :</b> ${v}</p>`;
+    body += `<h4 style="margin:8px 0 4px">Missions</h4><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:10px">${M.map((m, i) => `<div style="min-width:0;border:1px solid rgba(127,127,127,.3);border-radius:8px;padding:8px 10px"><b>${esc(m.name)}</b>
+      ${it('Supply', `${m.supply} au round 1, +${m.per_round} par round · ${m.game_length} rounds`)}
+      ${it('Entrent au round 1', inR(R[i], 0))}
+      ${it('Entrent au round 2', inR(R[i], 1))}
+      ${it('Victoire anticipée', m.special_win_lead ? `avec ${m.special_win_lead} PV d’avance` : (m.no_special_win ? 'aucune' : '–'))}
+      <details style="margin-top:4px"><summary style="font-size:13px;cursor:pointer">Score</summary>${((m.fr && m.fr.scoring) || m.scoring || []).map(x => `<p style="margin:4px 0;font-size:13px">${esc(x)}</p>`).join('')}</details></div>`).join('')}</div>`;
+  }
+  if (dep.length){
+    body += `<h4 style="margin:12px 0 4px">Déploiements</h4><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:10px">${dep.map(n => { const dc = deployCards().find(x => x.name === n); if (!dc) return ''; const e = dc.entry || {};
+      return `<div style="min-width:0"><b>${esc(dc.name)}</b> <span class="tags">${(dc.size || []).join(' × ')}"</span><div style="max-width:100%;overflow:hidden">${draftMapSVG(dc)}</div><p style="margin:2px 0;font-size:13px"><b>Rouge :</b> ${esc((e.RED || []).join(', '))}</p><p style="margin:2px 0;font-size:13px"><b>Bleu :</b> ${esc((e.BLUE || []).join(', '))}</p></div>`; }).join('')}</div>`;
+  }
+  body += `<p class="tags" style="margin:10px 0 0">Au draft (règles de base, Part 9.2), les 4 cartes de chaque type sont posées ; celui qui ne contrôle pas le draft en retire 2, celui qui le contrôle choisit l’une des 2 restantes.</p>`;
+  return h + `<div class="plan" style="margin-bottom:14px"><section class="plan-sec"><h3>Tes cartes de draft</h3>${body}</section></div>`;
+}
+openPlan = (function(orig){ return function(){ orig.apply(this, arguments);
+  if (!compute().rows.length) return; const ob = document.querySelector('#pov-body .oppbox'); if (ob) ob.insertAdjacentHTML('afterend', planDraftHTML()); }; })(openPlan);
+document.addEventListener('click', ev => { const b = ev.target.closest('[data-act="plan-draft-mis"]'); if (!b) return; ev.stopPropagation(); state.misKey = b.dataset.v || ''; save(); openPlan(); }, true);
 /* ---------- Fiche d'activation : une ligne par unité, une colonne par phase (A4 paysage, texte FR complet) ---------- */
 function activDoc(L, DB, TR){
   const R = DB.races[L.race]; if (!R) return null;
