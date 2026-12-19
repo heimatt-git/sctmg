@@ -1310,7 +1310,7 @@ function cardInfoHTML(c){
     ${act.length ? `<p class="note warn" style="margin:8px 0"><span class="lbl">Attention</span>Si tu épuises cette carte pour payer, tu ne pourras plus utiliser ${act.map(a => '<b>' + esc(nm(a.key, a)) + '</b>').join(', ')} avant le nettoyage.</p>` : ''}
     ${abs.length ? `<div class="ablist">${abs.map(a => abHTML(c.id, a, {noUse:true})).join('')}</div>` : '<p class="muted small">Aucune capacité : cette carte sert seulement à payer.</p>'}</div>`;
 }
-function spentFor(cid){ const e = (S.spent || []).find(x => x.cards.includes(cid)); return e ? e.name + (e.who ? ' (' + e.who + ')' : '') : ''; }
+function spentFor(cid){ const e = (S.spent || []).filter(x => x.r === S.round).reverse().find(x => x.cards.includes(cid));   /* seulement le round en cours (cartes rafraîchies au nettoyage) */ return e ? e.name + (e.who ? ' (' + e.who + ')' : '') : ''; }
 function recordUse(holder, a, cards, amount, red){
   cards.forEach(id => { const c = S.cards.find(x => x.id === id); if (c) c.ready = false; });
   red.forEach(rk => { const [h, k] = rk.split('|'); S.used[h + ':' + k] = {n:1, red:true, r:S.round}; });
@@ -3006,9 +3006,24 @@ function tokensPanel(){
   return `<div class="panel tokp"><h2>Pions sur la table</h2><ul class="toklist">${wl}${ts.map(t => `<li><span>${tokLine(t)}</span><button class="btn ghost small" data-tokdel="${t.id}">Retirer</button></li>`).join('')}</ul></div>`;
 }
 const stormsNow = () => [1, 2].includes(S.phase) ? tokens().filter(t => /^storm/.test(t.kind)) : [];
+/* effets « At the End of the Assault Phase » : passifs des unités sur la table (Sabotage Drone…) et capacités utilisées ce round (Corrosive Bile, Seeker Missile) */
+const EOA_RE = /At the End of the Assault Phase/i;
+function eoaList(){
+  if (PH[S.phase].id !== 'ASSAULT') return [];
+  const out = [], fr = t => (typeof TR !== 'undefined' && TR[t]) || t;
+  S.units.concat(S.opp.units).filter(u => u.loc === 'table').forEach(u => abilitiesOf(u).filter(a => a.type === 'PASSIVE' && EOA_RE.test(a.text || ''))
+    .forEach(a => out.push({who:unitName(u) + (u.side === 'o' ? ' (adversaire)' : ''), name:nm(a.key, a), txt:fr(a.text)})));
+  const seen = {};
+  (S.spent || []).filter(e => e.r === S.round).forEach(e => { const a = typeof fxAbOf === 'function' ? fxAbOf(e) : null;
+    if (!a || a.type === 'PASSIVE' || !EOA_RE.test(a.text || '') || /storm|gale/i.test(a.key)) return;
+    const k = e.holder + ':' + a.key; if (seen[k]) return; seen[k] = 1;
+    out.push({who:e.who || holderName(e.holder), name:e.name, txt:fr(a.text)}); });
+  return out;
+}
 function endPhaseHTML(){
-  const st = stormsNow(); if (!st.length) return '';
-  return `<div class="note warn"><span class="lbl">Fin de phase</span>${st.map(tokLine).join('<br>')}</div>`;
+  const st = stormsNow(), eo = eoaList(); if (!st.length && !eo.length) return '';
+  const n = st.length + eo.length;
+  return `<div class="note warn"><span class="lbl">Fin de phase</span>${st.map(tokLine).join('<br>')}${st.length && eo.length ? '<br>' : ''}${eo.map(x => `<b>${esc(x.who)} : ${esc(x.name)}</b> : ${linkify(x.txt)}`).join('<br>')}${n > 1 ? '<br><span class="small">Plusieurs effets en même temps : résous-les dans l’ordre de la Part 8.9.4.</span>' : ''}</div>`;
 }
 /* boutons pour poser un pion à la main (adversaire, ou correction) */
 function tokBtns(u){
@@ -5995,7 +6010,7 @@ function draftHelpHTML(){
     <p class="small muted" style="margin:6px 0 0">Source : guide officiel de jeu organisé (Organised Play v1.0, page 9).</p></details>`;
 }
 /* ================= version de l'app, en bas de l'onglet Règles (remplie au build) ================= */
-var APP_VERSION = '2026-12-18f';
+var APP_VERSION = '2026-12-19b';
 (function(){ const _rr = renderRules; renderRules = function(){ return _rr.apply(this, arguments) + `<p class="small muted appver" style="text-align:center;margin:18px 0 6px">Aide de jeu · version ${APP_VERSION} · base v${esc(DB.metadata.database_version)}</p>`; }; })();
 /* ================= fenêtre d'unité : garder la position et les replis ouverts autour d'un paiement ================= */
 var T_KEEP = null;
