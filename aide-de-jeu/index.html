@@ -6007,6 +6007,7 @@ function draftHelpHTML(){
       <li><span>Le joueur <b>avec priorité</b> choisit sa <b>couleur</b> (Rouge ou Bleu : Entry Edge, Zone of Influence et marqueurs de sa couleur), puis le draft qu’il <b>contrôle</b> : Missions ou Déploiements. L’adversaire contrôle l’autre.</span></li>
       <li><span><b>Draft des missions</b> : celui qui ne le contrôle pas <b>retire 2 cartes</b> ; celui qui le contrôle <b>choisit 1</b> des 2 restantes.</span></li>
       <li><span><b>Draft des déploiements</b> : même procédure.</span></li>
+      <li><span><b>Partie amicale (règles de base, Part 9.2)</b> : un roll-off remplace la priorité au gas ; le gagnant choisit sa couleur puis le draft qu’il contrôle. Pas de choix du côté de la table.</span></li>
       <li><span>Reporte la mission, le déploiement et ta couleur dans les réglages ci-dessus.</span></li></ol>
     <div class="draftknown"><p class="small" style="margin:4px 0"><b>Tes cartes</b> · ${myC || '<span class="muted">aucune dans ta liste (à choisir dans le builder)</span>'}</p>
       <p class="small" style="margin:4px 0"><b>Cartes adverses</b> · ${opC || `<span class="muted">${opKnown ? 'aucune dans sa liste' : 'inconnues sans sa liste'}</span>`}</p>
@@ -6014,7 +6015,7 @@ function draftHelpHTML(){
     <p class="small muted" style="margin:6px 0 0">Source : guide officiel de jeu organisé (Organised Play v1.0, page 9).</p></details>`;
 }
 /* ================= version de l'app, en bas de l'onglet Règles (remplie au build) ================= */
-var APP_VERSION = '2026-12-19d';
+var APP_VERSION = '2026-12-19e';
 (function(){ const _rr = renderRules; renderRules = function(){ return _rr.apply(this, arguments) + `<p class="small muted appver" style="text-align:center;margin:18px 0 6px">Aide de jeu · version ${APP_VERSION} · base v${esc(DB.metadata.database_version)}</p>`; }; })();
 /* ================= fenêtre d'unité : garder la position et les replis ouverts autour d'un paiement ================= */
 var T_KEEP = null;
