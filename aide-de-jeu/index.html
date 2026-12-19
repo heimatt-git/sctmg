@@ -2367,7 +2367,8 @@ var PLAN = (function(){
   }
   /* blocs séparés (pour la pagination du PDF du builder) */
   function sections(ctx){ const h = build(ctx); const d = document.createElement('div'); d.innerHTML = h; return [...d.querySelectorAll('.plan-sec')].map(s => s.outerHTML); }
-  return {build, sections, supplyFor, DEFAULTS, NM};
+  function entries(ctx){ return deployment(ctx.units.map(profile), ctx.mission); }
+  return {build, sections, supplyFor, DEFAULTS, NM, entries};
 })();
 
 /* ================= plan de jeu dans l'aide de jeu ================= */
@@ -6015,7 +6016,7 @@ function draftHelpHTML(){
     <p class="small muted" style="margin:6px 0 0">Source : guide officiel de jeu organisé (Organised Play v1.0, page 9).</p></details>`;
 }
 /* ================= version de l'app, en bas de l'onglet Règles (remplie au build) ================= */
-var APP_VERSION = '2026-12-19e';
+var APP_VERSION = '2026-12-19f';
 (function(){ const _rr = renderRules; renderRules = function(){ return _rr.apply(this, arguments) + `<p class="small muted appver" style="text-align:center;margin:18px 0 6px">Aide de jeu · version ${APP_VERSION} · base v${esc(DB.metadata.database_version)}</p>`; }; })();
 /* ================= fenêtre d'unité : garder la position et les replis ouverts autour d'un paiement ================= */
 var T_KEEP = null;
