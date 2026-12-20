@@ -2609,7 +2609,7 @@ function renderActivationSimple(){
     return costVal(a) > ready ? 'poor' : 'ok'; };
   const ok = items.filter(x => state(x) === 'ok'), poor = items.filter(x => state(x) === 'poor'), used = items.filter(x => state(x) === 'used');
   const rows = arr => arr.map(([hid, a]) => regAb(hid, a)).join('');
-  h += `</div><div class="panel cap3"><details ${U.cap3 === false ? '' : (ok.length ? 'open' : '')} id="cap3Box"><summary><h2>Capacités des cartes <span class="pill ${ok.length ? 'ok' : ''}">${ok.length} utilisable${ok.length > 1 ? 's' : ''}</span></h2></summary>
+  h += `</div><div class="panel cap3"><details open id="cap3Box"><summary><h2>Capacités des cartes <span class="pill ${ok.length ? 'ok' : ''}">${ok.length} utilisable${ok.length > 1 ? 's' : ''}</span></h2></summary>
     <p class="small muted" style="margin:8px 0">${ready} ${esc(RES())} prêts.${u ? '' : ' Les capacités d’une unité sont dans sa fiche : touche-la.'}</p>
     <div class="ablist">${rows(ok) || '<p class="muted">Aucune capacité utilisable maintenant.</p>'}</div>
     ${poor.length ? `<details class="capsub"><summary>Pas assez de ${esc(RES())} (${poor.length})</summary><div class="ablist">${rows(poor)}</div></details>` : ''}
@@ -2619,7 +2619,7 @@ function renderActivationSimple(){
   S.units.filter(x => x.loc === 'table').forEach(x => abilitiesOf(x).filter(a => a.type === 'REACTION' && (a.phase === ph || a.phase === 'ANY')).forEach(a => re.push(regAb(x.id, Object.assign({}, a, {src:unitName(x)})))));
   S.cards.forEach(c => cardAbilities(c).filter(a => a.type === 'REACTION' && (a.phase === ph || a.phase === 'ANY')).forEach(a => re.push(regAb(c.id, a))));
   const oppRe = []; S.opp.units.filter(x => x.loc === 'table').forEach(x => abilitiesOf(x).filter(a => a.type === 'REACTION' && (a.phase === ph || a.phase === 'ANY')).forEach(a => oppRe.push(`<li><b>${esc(unitName(x))}</b> — ${esc(nm(a.key, a))} : ${linkify(fr(a.text) || a.text)}</li>`)));
-  h += `<details class="reac"><summary>Réactions : tes ${re.length} · adverses ${oppRe.length}</summary>
+  h += `<details class="reac" open><summary>Réactions : tes ${re.length} · adverses ${oppRe.length}</summary>
     ${re.length ? `<div class="ablist">${re.join('')}</div>` : ''}${oppRe.length ? `<ul class="small" style="padding-left:18px">${oppRe.join('')}</ul>` : ''}${!re.length && !oppRe.length ? '<p class="muted small">Aucune réaction dans cette phase.</p>' : ''}</details></div></div>`;
   return h;
 }
@@ -4768,7 +4768,7 @@ function postExtra(u){
 function postExtraHTML(u){
   const X = postExtra(u); if (!X.length) return '';
   const isSum = a => typeof sumAbMakes === 'function' && sumAbMakes(a), sum = X.filter(r => isSum(r[1])), oth = X.filter(r => !isSum(r[1]));
-  return `${sum.map(r => tAbRow(r[0], r[1], r[2])).join('')}${oth.length ? `<details class="tcardab"><summary>Autres cartes jouables pendant cette activation (${oth.length})</summary>${oth.map(r => tAbRow(r[0], r[1], r[2])).join('')}</details>` : ''}`;
+  return `${sum.map(r => tAbRow(r[0], r[1], r[2])).join('')}${oth.length ? `<details class="tcardab" open><summary>Autres cartes jouables pendant cette activation (${oth.length})</summary>${oth.map(r => tAbRow(r[0], r[1], r[2])).join('')}</details>` : ''}`;
 }
 /* cartes qui viseraient l'unité active mais ne sont pas utilisables maintenant : nom + raison (repliées dans « Après l'action ») */
 function postBlocked(u){
@@ -4923,10 +4923,10 @@ function tsheetHTML(u){
         ${okOwn.map(a => tAbRow(u.id, a, null) + (/until it performs another action/i.test(a.text || '') ? `<p class="tab-why" style="margin:-4px 0 10px">Son effet s’arrête dès l’action de cette activation. Pour le garder, utilise-la dans « Après l’action ».</p>` : '')).join('')}${okCard.map(([c, a]) => tAbRow(c, a, c)).join('')}
         ${n ? '' : inRes ? '<p class="small tnone">En réserve : ses capacités et les cartes s’utilisent une fois l’unité sur la table (FAQ). Fais d’abord son Deploy.</p>' : '<p class="small tnone">Rien à utiliser avant d’agir : passe directement à l’action.</p>'}
         ${ko ? `<details class="tcardab"><summary>Pas utilisables maintenant (${ko})</summary>${koOwn.map(a => tAbRow(u.id, a, null)).join('')}${koCard.map(([c, a]) => tAbRow(c, a, c)).join('')}</details>` : ''}
-        ${other.length ? `<details class="tcardab"><summary>Autres cartes jouables pendant cette activation (${other.length})</summary>${other.map(([c, a]) => tAbRow(c, a, c)).join('')}</details>` : ''}</div>
+        ${other.length ? `<details class="tcardab" open><summary>Autres cartes jouables pendant cette activation (${other.length})</summary>${other.map(([c, a]) => tAbRow(c, a, c)).join('')}</details>` : ''}</div>
         ${ph === 'ASSAULT' && csActive(u) ? `<div class="note warn" style="margin-top:10px"><span class="lbl">Rappel</span>${esc(CS_TXT)}</div>` : ''}
         ${ph === 'COMBAT' ? tWeaponsHTML(u, 'combat') : ''}<div class="tsec"><div class="tsh">② Action</div>${tActionsHTML(u)}</div>
-        ${pas.length ? `<details class="tsec tafter" ${pas.length <= 2 ? 'open' : ''}><summary class="tsh">③ À retenir pendant et après (${pas.length})</summary>${pas.map(a => tAbRow(u.id, a, null, true)).join('')}</details>` : ''}`;
+        ${pas.length ? `<details class="tsec tafter" open><summary class="tsh">③ À retenir pendant et après (${pas.length})</summary>${pas.map(a => tAbRow(u.id, a, null, true)).join('')}</details>` : ''}`;
       h += `<details class="tsec tstfold"><summary class="tsh">PV et statuts <span class="small muted">${tPvSummary(u)}</span></summary>${tStateHTML(u)}</details>`;
       return tSheetEnd(u, h.replace('__SUMBOX__', u.summoned ? sumBoxHTML(u) : ''));
     } else if (act && tElig(u)){
@@ -6016,7 +6016,7 @@ function draftHelpHTML(){
     <p class="small muted" style="margin:6px 0 0">Source : guide officiel de jeu organisé (Organised Play v1.0, page 9).</p></details>`;
 }
 /* ================= version de l'app, en bas de l'onglet Règles (remplie au build) ================= */
-var APP_VERSION = '2026-12-19g';
+var APP_VERSION = '2026-12-20a';
 (function(){ const _rr = renderRules; renderRules = function(){ return _rr.apply(this, arguments) + `<p class="small muted appver" style="text-align:center;margin:18px 0 6px">Aide de jeu · version ${APP_VERSION} · base v${esc(DB.metadata.database_version)}</p>`; }; })();
 /* ================= fenêtre d'unité : garder la position et les replis ouverts autour d'un paiement ================= */
 var T_KEEP = null;
