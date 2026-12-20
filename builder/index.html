@@ -680,7 +680,7 @@ function missionChips(pool){const r=missionRounds(5);
 /* ---------- header ---------- */
 function renderHeader(){
   document.getElementById('app').dataset.race=state.race;
-  {const sb=document.getElementById('sub');sb.textContent=`App 2026-12-20a · base v${DB.metadata.database_version}`;const s2=document.createElement('span');s2.className='sub2';s2.textContent=`coûts ${DB.metadata.cost_table_version} · familles v${FAM.version}`;sb.appendChild(s2);}
+  {const sb=document.getElementById('sub');sb.textContent=`App 2026-12-20b · base v${DB.metadata.database_version}`;const s2=document.createElement('span');s2.className='sub2';s2.textContent=`coûts ${DB.metadata.cost_table_version} · familles v${FAM.version}`;sb.appendChild(s2);}
   document.getElementById('races').innerHTML=RACES.map(r=>`<button role="tab" class="r-${r}" aria-selected="${state.race===r}" data-act="race" data-v="${r}">${RLABEL[r]}</button>`).join('');
   document.getElementById('views').innerHTML=[['list','Liste'],['gen','Générer'],['collection','Collection']].map(([v,l])=>`<button role="tab" aria-selected="${state.view===v}" data-act="view" data-v="${v}">${l}</button>`).join('');
 }
@@ -986,12 +986,16 @@ function gStyleF(u,c,st){if(!st||st==='bal')return 1;const p=gProf(u,c);
 function gFill(sups,cap){let can=new Set([0]);sups.forEach(v=>{const nx=new Set(can);can.forEach(x=>{if(x+v<=cap)nx.add(x+v);});can=nx;});return Math.max(...can);}
 const gKeys=L=>new Set(L.units.map(e=>e.key));
 function gDiff(a,b){const A=gKeys(a),B=gKeys(b);let i=0;A.forEach(k=>{if(B.has(k))i++;});const u=new Set([...A,...B]).size||1;return 1-i/u;}
+/* v24 : unités gardées, missions de draft */
+function genKeepE(){return [];}
+function genDraftMis(){const d=draftOf(curList());return d.mis.filter(Boolean).map(n=>misList().find(x=>x.name===n)).filter(Boolean);}
+function genR1s(){const g=genOpts(),dm=genDraftMis();return g.useDraft!==false&&dm.length?dm.map(m=>({r1:m.supply,name:m.name})):null;}
 function generate(opts){
   const race=state.race,R=DB.races[race],lim=limitOf(),gasCap=Math.floor(lim*0.1);
   const style=opts.style||'bal',mix=style==='mix',heroMode=opts.hero||'auto',heroKey=opts.heroKey||'',maxC=+(opts.maxCopies??2)||0;
-  const r1=misVals().r1;
+  const r1s=opts.r1s||null,r1=r1s?r1s[0].r1:misVals().r1;const keepE=opts.keepE||[];
   const prof=oppProfile(opts.opp,opts.oppFac||null);
-  const facs=opts.allFac?Object.keys(R.faction_cards):[state.faction[race]];
+  const facs=opts.facs||(opts.allFac?Object.keys(R.faction_cards):[state.faction[race]]);
   const useCol=opts.useCol&&colActive(race);const own=useCol?ownedPools(race):null;
   const autoUps=u=>Object.entries(u.upgrades||{}).filter(([k,up])=>up.builder_effect&&up.builder_effect.auto_include).map(([k])=>k);
   const autoCost=(u,c)=>autoUps(u).reduce((s,k)=>s+((u.upgrades[k].mineral_cost||{})[String(c.models)]||0),0);
@@ -1016,6 +1020,13 @@ function generate(opts){
       let minL=lim,gasL=gasCap-(ck?R.creep_cards[ck].gas_cost||0:0);if(gasL<0)continue;
       const avail={...F.starting_army_slots},used={};const L={units:[],tactical:[],creep:ck};const pools=own?{...own}:null;
       const addCard=k=>{const t=R.tactical_cards[k];L.tactical.push(k);gasL-=t.gas_cost;Object.entries(t.grants_army_slots||{}).forEach(([s,n])=>avail[s]=(avail[s]||0)+n);};
+      const kE=opts.core&&opts.core.length&&it%2?keepE.concat(opts.core.slice().sort(()=>Math.random()-0.5).slice(0,Math.max(1,Math.round(opts.core.length/2))).map(e=>({...e,soft:true}))):keepE;
+      let keepOk=true;kE.forEach(e=>{if(!keepOk)return;const u=R.units[e.key];if(!u||!elig(u.faction_tags)){keepOk=false;return;}const c=u.composition_options[e.comp]||u.composition_options[0];const s=u.army_slot;
+        if(pools&&(pools[poolKey(e.key)]||0)<c.models){keepOk=false;return;}
+        const free=(avail[s]||0)-(used[s]||0);if(free<c.supply_value){const cs=tacs.filter(tk=>{const t=R.tactical_cards[tk];return t.gas_cost<=gasL&&cardOk(tk,L)&&free+((t.grants_army_slots||{})[s]||0)>=c.supply_value;});if(!cs.length){keepOk=false;return;}addCard(pickCard(cs,L));}
+        const uc=e.up.reduce((a,k)=>a+(((u.upgrades[k]||{}).mineral_cost||{})[String(c.models)]||0),0);minL-=c.mineral_cost+uc;used[s]=(used[s]||0)+c.supply_value;if(pools)pools[poolKey(e.key)]-=c.models;
+        L.units.push({key:e.key,comp:e.comp,up:e.up.slice(),kept:!e.soft});if(s==='HERO')wantHero=false;});
+      if(!keepOk||minL<0||gasL<0)continue;
       for(let step=0;step<14;step++){
         const opt=[];
         units.forEach(k=>{const u=R.units[k];if(u.unique&&L.units.some(e=>e.key===k))return;
@@ -1048,7 +1059,7 @@ function generate(opts){
         if(divMode!=='allow'){const fr=cs.filter(tk=>!L.tactical.includes(tk));if(fr.length)cs=fr;}
         const k=cs.sort((a,b)=>R.tactical_cards[b].resource_generated/R.tactical_cards[b].gas_cost-R.tactical_cards[a].resource_generated/R.tactical_cards[a].gas_cost)[0];addCard(k);res+=R.tactical_cards[k].resource_generated||0;}
       // upgrades : d'abord ceux qui améliorent les armes contre l'adversaire, puis complément de budget
-      const ucs=[];L.units.forEach((e,i)=>{const u=R.units[e.key],c=u.composition_options[e.comp];const base=unitOff(u,c.models,e.up,prof);
+      const ucs=[];L.units.forEach((e,i)=>{if(e.kept)return;const u=R.units[e.key],c=u.composition_options[e.comp];const base=unitOff(u,c.models,e.up,prof);
         Object.entries(u.upgrades||{}).forEach(([k,up])=>{const cost=(up.mineral_cost||{})[String(c.models)];if(cost==null||e.up.includes(k))return;
           if(up.requires_upgrade&&!e.up.includes(up.requires_upgrade))return;
           let d=0;if(up.weapon_replacement||up.weapon_added)d=unitOff(u,c.models,[...e.up,k],prof)-base;
@@ -1061,6 +1072,7 @@ function generate(opts){
       cands.push({fk,L,spent:lim-minL,stl});
     }});
   });
+  if(opts.base)cands.push({fk:opts.base.fk,L:{units:opts.base.L.units.map(e=>({...e,up:e.up.slice()})),tactical:opts.base.L.tactical.slice(),creep:opts.base.L.creep},spent:opts.base.spent,stl:style,isBase:true});
   // évaluation + filtres
   const out=[];let refO=0,refE=0;
   const evalCand=cd=>{
@@ -1145,17 +1157,17 @@ function generate(opts){
     if(heroMode==='always'&&heroElig&&!heroIn.length)return;
     if(heroMode==='always'&&heroKey&&heroElig&&!heroIn.includes(heroKey))return;
     /* mission : remplissage du round 1, présence (supply total et activations) */
-    const sups=per.map(p=>p.c.supply_value||0),fill=gFill(sups,r1),totSup=sups.reduce((a,b)=>a+b,0);
+    const sups=per.map(p=>p.c.supply_value||0),fills=(r1s||[{r1}]).map(m=>gFill(sups,m.r1)),fill=fills[0],totSup=sups.reduce((a,b)=>a+b,0);
     const stF=per.reduce((s,p)=>s+gStyleF(p.u,p.c,cd.stl)*p.c.mineral_cost,0)/Math.max(1,per.reduce((s,p)=>s+p.c.mineral_cost,0));
     refO=Math.max(refO,off);refE=Math.max(refE,ehp);
-    out.push({...cd,off,ehp,det,need,res,gas,roles:[...roles],per,sy,synNotes:[...new Set(synNotes)],heroIn,fill,r1,totSup,nU:per.length,stF});
+    out.push({...cd,off,ehp,det,need,res,gas,roles:[...roles],per,sy,synNotes:[...new Set(synNotes)],heroIn,fill,fills,r1,totSup,nU:per.length,stF});
   };
   cands.forEach(evalCand);
   const scoreAll=()=>{
   out.forEach(x=>{const dm=prof.hidden?(x.det?1.1:0.9):1;x.sO=refO?x.off/refO:0;x.sE=refE?x.ehp/refE:0;x.resR=x.sy.cov;
     x.redB=opts.roles.includes('LIFESAVER')?Math.min(0.06,0.03*x.sy.red):0;x.creepB=Math.min(0.08,0.02*x.sy.onCreepN*x.sy.creepLevel);x.distinct=new Set(x.L.tactical).size;x.dups=x.L.tactical.length-x.distinct;x.divB=divMode==='allow'?0:Math.min(0.08,0.012*x.distinct)-0.03*x.dups;x.favIn=new Set(x.per.filter(p=>p.fav).map(p=>p.e.key)).size;x.favB=favMode==='prefer'?Math.min(0.15,0.04*x.favIn):0;x.score=(0.6*x.sO+0.4*x.sE)*dm+0.05*x.resR+x.redB+x.creepB+x.favB+x.divB;x.dm=dm;});
   const refS=Math.max(1,...out.map(x=>x.totSup)),refN=Math.max(1,...out.map(x=>x.nU)),refF={};out.forEach(x=>{refF[x.stl]=Math.max(refF[x.stl]||0,x.stF);});
-  out.forEach(x=>{x.sFill=r1?x.fill/r1:1;x.sPres=0.5*x.totSup/refS+0.5*x.nU/refN;x.sStyle=x.stl==='bal'?0:x.stF/(refF[x.stl]||1);
+  out.forEach(x=>{x.sFill=r1s?x.fills.reduce((a,f,i)=>a+f/r1s[i].r1,0)/r1s.length:(r1?x.fill/r1:1);x.sPres=0.5*x.totSup/refS+0.5*x.nU/refN;x.sStyle=x.stl==='bal'?0:x.stF/(refF[x.stl]||1);
     x.score+=0.06*x.sFill+0.06*x.sPres+(x.stl==='bal'?0:0.3*x.sStyle);});
   };
   scoreAll();
@@ -1172,20 +1184,24 @@ function generate(opts){
   // diversité : pas deux listes avec exactement les mêmes unités
   /* diversité : au moins 40 % d'unités différentes d'une liste à l'autre (puis 25 %, puis simple dédoublonnage) */
   const pick=[],us=new Set();const sig=x=>x.fk+'|'+x.L.units.map(e=>e.key+':'+e.comp).sort().join(',');
-  const take=(x,th)=>{if(pick.length>=5||us.has(sig(x))||pick.some(p=>gDiff(p.L,x.L)<th))return false;us.add(sig(x));pick.push(x);return true;};
+  const free=L=>({units:L.units.filter(e=>!e.kept)}),take=(x,th)=>{if(pick.length>=5||us.has(sig(x))||pick.some(p=>gDiff(free(p.L),free(x.L))<th))return false;us.add(sig(x));pick.push(x);return true;};
   /* v23 : « Essayer toutes » : d'abord la meilleure liste de chaque Faction Card, puis les suivantes par score */
   if(opts.allFac)facs.forEach(fk=>{for(const x of out)if(x.fk===fk&&take(x,0))break;});
-  if(mix)GSTYLES.forEach(st=>{for(const x of out)if(x.stl===st&&take(x,0.4))break;});
-  [0.4,0.25,0.01].forEach(th=>{for(const x of out){if(pick.length>=5)break;take(x,th);}});
-  if(mix)pick.sort((a,b)=>GSTYLES.indexOf(a.stl)-GSTYLES.indexOf(b.stl));else pick.sort((a,b)=>b.score-a.score);
+  if(opts.pickFn)pick.push(...opts.pickFn(out,{gDiff,free}).filter(Boolean));else{
+  if(mix)GSTYLES.forEach(st=>{for(const x of out)if(x.stl===st&&take(x,0.5))break;});
+  [0.5,0.34].forEach(th=>{for(const x of out){if(pick.length>=5)break;take(x,th);}});}
+  if(opts.keepOrder);else if(mix)pick.sort((a,b)=>GSTYLES.indexOf(a.stl)-GSTYLES.indexOf(b.stl));else pick.sort((a,b)=>b.score-a.score);
   const top=Math.max(...pick.map(x=>x.score),1e-9);pick.forEach(x=>{x.pct=Math.round(x.score/top*100);
     const dm=x.per.reduce((s,p)=>{const g=gProf(p.u,p.c);return [s[0]+g.melee*p.o,s[1]+g.ranged*p.o];},[0,0]);
     const imp=x.per.filter(p=>impactOf(p.u)).length,lr=x.per.filter(p=>gProf(p.u,p.c).mxR>=18).length;
     x.why=[`${GSTYLE_FR[x.stl]||'Équilibrée'} · dégâts surtout ${dm[0]>dm[1]?'au corps à corps':'au tir'}${imp?` · ${imp} unité${imp>1?'s':''} avec IMPACT`:''}${lr?` · ${lr} à longue portée (18"+)`:''}`,
-      `${x.heroIn.length?'Héros : '+x.heroIn.map(k=>nm(k,R.units[k])).join(', '):'Sans Héros'} · round 1 : ${x.fill}/${x.r1} supply${x.fill>=x.r1?' (rempli)':''} · présence : ${x.totSup} supply, ${x.nU} unités`];
+      `${x.heroIn.length?'Héros : '+x.heroIn.map(k=>nm(k,R.units[k])).join(', '):'Sans Héros'} · round 1 : ${r1s?r1s.map((m,i)=>`${m.name} ${x.fills[i]}/${m.r1}`).join(' · '):`${x.fill}/${x.r1} supply${x.fill>=x.r1?' (rempli)':''}`} · présence : ${x.totSup} supply, ${x.nU} unités`];
     const cm=coMetrics(race,x.fk,x.L,lim),ba=coBestAb(race,x.L);x.cm=cm;
     x.why.push(`Cartes : ${cm.useful} ${resName(race)} utiles par round${cm.paper>cm.useful?` (${cm.paper} sur le papier)`:''}${ba?` · ${ba.n} → ${ba.m} unité${ba.m>1?'s':''}`:''}${x.coOpt?' · cartes optimisées':''}`);});
-  return {lists:pick,built,valid:out.length,prof,lim,gasCap,race,colUsed:useCol,favN:favs.size,favMode,style,r1,misSet:!!misVals().name,misName:misVals().name};
+  pick.forEach(x=>{const own=[...new Set(x.L.units.filter(e=>!e.kept).map(e=>e.key))].filter(k=>!pick.some(p=>p!==x&&p.L.units.some(e=>e.key===k)));
+    const m=[['offensive',x.sO],['résistance',x.sE],['remplissage du round 1',x.sFill]];const best=m.filter(([n,v])=>pick.every(p=>p===x||v>({offensive:p.sO,'résistance':p.sE,'remplissage du round 1':p.sFill})[n]+1e-9));
+    x.dist=pick.length>1?`Ce qui la distingue : ${own.length?'seule à avoir '+own.map(k=>nm(k,R.units[k])).join(', '):'pas d’unité qui lui soit propre'}${best.length?` · la meilleure des ${pick.length} en ${best.map(([n,v])=>`${n} (${Math.round(v*100)})`).join(', ')}`:''}.`:'';});
+  return {keptN:keepE.length,r1s,lists:pick,built,valid:out.length,prof,lim,gasCap,race,colUsed:useCol,favN:favs.size,favMode,style,r1,misSet:!!misVals().name,misName:misVals().name};
 }
 
 let genRes=null,genBusy=false;
@@ -1197,17 +1213,18 @@ function genOpts(){const g=state.gen||(state.gen={});const race=state.race;
 function renderGen(){
   const g=genOpts(),race=state.race,R=DB.races[race],act=colActive(race);
   let h=`<section class="controls">
-    <label class="field"><span>Mission</span>${misSelect('g-mis','mis-key')}</label>
+    <label class="field"><span>Mission</span>${(()=>{const dm=genDraftMis();let s=misSelect('g-mis','gen-mis');if(!dm.length)return s.replace('<select id="g-mis" data-act="gen-mis">','<select id="g-mis" data-act="gen-mis" style="max-width:calc(100vw - 40px)">');const on=g.useDraft!==false;if(on)s=s.replace(/ selected>/g,'>');
+      return s.replace('<select id="g-mis" data-act="gen-mis">',`<select id="g-mis" data-act="gen-mis" style="max-width:calc(100vw - 40px)"><option value="__draft__" ${on?'selected':''}>Mes ${dm.length} mission${dm.length>1?'s':''} de draft (${esc(dm.map(m=>m.name).join(', '))})</option>`);})()}</label>
     <label class="field"><span>Adversaire</span><select id="g-opp" data-act="gen" data-v="opp">${RACES.map(r=>`<option value="${r}" ${r===g.opp?'selected':''}>${RLABEL[r]}</option>`).join('')}</select></label>
     <label class="field"><span>Faction adverse</span><select id="g-oppfac" data-act="gen" data-v="oppFac"><option value="">Toutes</option>${Object.entries(DB.races[g.opp].faction_cards).map(([k,f])=>`<option value="${k}" ${k===g.oppFac?'selected':''}>${esc(nm(k,f))}</option>`).join('')}</select></label>
-    <label class="field"><span>Ma Faction Card</span><select id="g-allfac" data-act="gen" data-v="allFac"><option value="0" ${!g.allFac?'selected':''}>${esc(nm(state.faction[race],R.faction_cards[state.faction[race]]))} (actuelle)</option><option value="1" ${g.allFac?'selected':''}>Essayer toutes</option></select></label>
+
     <label class="field"><span>Budget minimum</span><select id="g-min" data-act="gen" data-v="minPct">${[100,98,95,90,85,80].map(v=>`<option value="${v}" ${v===g.minPct?'selected':''}>${v} % de ${limitOf()}</option>`).join('')}</select></label>
-    <label class="field"><span>Style</span><select id="g-style" data-act="gen" data-v="style">${[...GSTYLES,'mix'].map(v=>`<option value="${v}" ${v===g.style?'selected':''}>${v==='mix'?'Un de chaque style':GSTYLE_FR[v]}</option>`).join('')}</select></label>
+    <label class="field"><span>Style</span><select id="g-style" data-act="gen" data-v="style">${GSTYLES.map(v=>`<option value="${v}" ${v===g.style?'selected':''}>${GSTYLE_FR[v]}</option>`).join('')}</select></label>
     <label class="field"><span>Héros</span><select id="g-hero" data-act="gen" data-v="hero">${(()=>{const hs=Object.keys(R.units).filter(k=>R.units[k].army_slot==='HERO');
       return [['auto','Auto'],['always','Toujours'],['never','Jamais'],...hs.map(k=>['k:'+k,'Toujours : '+nm(k,R.units[k])])].map(([v,l])=>`<option value="${v}" ${(g.hero===v)?'selected':''}>${esc(l)}</option>`).join('');})()}</select></label>
     <label class="field"><span>Exemplaires max.</span><select id="g-copies" data-act="gen" data-v="maxCopies">${[['1','1'],['2','2'],['3','3'],['0','Sans limite']].map(([v,l])=>`<option value="${v}" ${String(g.maxCopies)===v?'selected':''}>${l}</option>`).join('')}</select></label>
     <span class="spacer"></span>
-    <button class="btn primary" data-act="gen-run" ${genBusy?'disabled':''}>${genBusy?'Calcul…':'Générer 5 listes'}</button>
+    <button class="btn primary" data-act="gen-run" ${genBusy?'disabled':''}>${genBusy?'Calcul…':'Une liste par Faction Card'}</button>
   </section>
   <section class="controls">
     <div class="field"><span>Rôles obligatoires (si disponibles pour la faction)</span><div class="ups">${ROLES.map(r=>`<label class="up"><input type="checkbox" id="g-role-${r.replace(/\s/g,'_')}" data-act="gen-role" data-v="${r}" ${g.roles.includes(r)?'checked':''}>${esc(cap(r.split(' ').map(cap).join(' ')))}</label>`).join('')}</div></div>
@@ -1219,13 +1236,16 @@ function renderGen(){
   if(!genRes){h+=`<div class="panel"><p class="hint" style="padding-top:12px">Choisissez l'adversaire puis lancez la génération. Chaque liste proposée respecte les règles de liste et peut être chargée dans l'onglet Liste pour être ajustée.</p></div>`;return h;}
   const G=genRes;
   if(G.race!==race){h+=`<div class="panel"><p class="hint" style="padding-top:12px">Les derniers résultats concernent les ${RLABEL[G.race]}. Relancez la génération pour les ${RLABEL[race]}.</p></div>`;return h;}
-  if(!g.allFac&&G.lists.length&&G.lists.every(x=>x.fk!==state.faction[race])){const ofk=G.lists[0].fk;h+=`<div class="panel"><p class="hint" style="padding-top:12px">Les derniers résultats concernent ${esc(nm(ofk,R.faction_cards[ofk]))}. Relancez la génération pour ${esc(nm(state.faction[race],R.faction_cards[state.faction[race]]))}.</p></div>`;return h;}
-  h+=`<p class="tags" style="margin:0">${G.built} listes construites, ${G.valid} passent les filtres. Mission : ${G.misSet?esc(G.misName)+', ':''}${G.r1} supply au round 1${G.misSet?'':' (valeur du format)'}. Adversaire type : ${G.prof.units.length} unités ${RLABEL[G.prof.race]}${G.prof.fac?' ('+esc(nm(G.prof.fac,DB.races[G.prof.race].faction_cards[G.prof.fac]))+')':''}${G.prof.hidden?', dont des unités capables de devenir HIDDEN':''}.</p>`;
-  if(!G.lists.length){h+=`<ul class="issues"><li class="warn">Aucune liste ne passe les filtres. Baissez le budget minimum, décochez un rôle obligatoire${G.colUsed?' ou désactivez la limite de collection':''}.</li></ul>`;return h;}
+  if(false&&G.lists.length&&G.lists.every(x=>x.fk!==state.faction[race])){const ofk=G.lists[0].fk;h+=`<div class="panel"><p class="hint" style="padding-top:12px">Les derniers résultats concernent ${esc(nm(ofk,R.faction_cards[ofk]))}. Relancez la génération pour ${esc(nm(state.faction[race],R.faction_cards[state.faction[race]]))}.</p></div>`;return h;}
+  h+=`<p class="tags" style="margin:0">${G.built} listes construites, ${G.valid} passent les filtres. ${G.r1s?`Missions de draft : ${esc(G.r1s.map(m=>m.name+' ('+m.r1+' supply au round 1)').join(', '))}`:`Mission : ${G.misSet?esc(G.misName)+', ':''}${G.r1} supply au round 1${G.misSet?'':' (valeur du format)'}`}. Adversaire type : ${G.prof.units.length} unités ${RLABEL[G.prof.race]}${G.prof.fac?' ('+esc(nm(G.prof.fac,DB.races[G.prof.race].faction_cards[G.prof.fac]))+')':''}${G.prof.hidden?', dont des unités capables de devenir HIDDEN':''}.</p>`;
+  if(G.mode!=='fac'&&!G.lists.length&&G.keptN){h+=`<ul class="issues"><li class="warn">Aucune liste possible avec les ${G.keptN} unité${G.keptN>1?'s':''} gardée${G.keptN>1?'s':''} : elles dépassent le budget ou les emplacements, ne sont pas dans la collection, ou ne vont pas avec la Faction Card. Décoche une unité à garder ou baisse le budget minimum.</li></ul>`;return h;}
+  if(false)h+=`<p class="tags" style="margin:0">Seulement ${G.lists.length} liste${G.lists.length>1?'s':''} assez différente${G.lists.length>1?'s':''} les unes des autres (au moins un tiers d’unités différentes).</p>`;
+  if(G.mode!=='fac'&&!G.lists.length){h+=`<ul class="issues"><li class="warn">Aucune liste ne passe les filtres. Baissez le budget minimum, décochez un rôle obligatoire${G.colUsed?' ou désactivez la limite de collection':''}.</li></ul>`;return h;}
+  if(G.mode==='var')h+=`<div class="controls"><button class="btn" data-act="gen-back">← Retour aux Faction Cards</button><span class="tags">Variantes pour ${esc(nm(G.lists[0]&&G.lists[0].fk,R.faction_cards[G.lists[0]&&G.lists[0].fk]))} : la liste de départ, 2 retouches (environ la moitié des unités gardées) et 2 listes plus différentes (au moins 50 % d’unités différentes).</span></div>`;
   h+=`<div class="gen-grid">`+G.lists.map((x,i)=>{
     const F=R.faction_cards[x.fk];
-    return `<article class="panel gen-card"><header><h2>Liste ${i+1}${G.style==='mix'?' · '+esc(GSTYLE_FR[x.stl]):''}</h2><span class="big">${x.pct}<small> / 100</small></span></header>
-      <div class="fc why"><b>Pourquoi cette liste</b>${x.why.map(l=>`<div class="tags">${esc(l)}</div>`).join('')}</div>
+    return `<article class="panel gen-card"><header><h2>${G.mode==='var'?esc(x.vlab||'Liste '+(i+1)):esc(nm(x.fk,F))}</h2><span class="big">${x.pct}<small> / 100</small></span></header>
+      <div class="fc why"><b>Pourquoi cette liste</b>${x.why.map(l=>`<div class="tags">${esc(l)}</div>`).join('')}${x.dist?`<div class="tags"><b>${esc(x.dist)}</b></div>`:''}${G.mode==='var'&&i>0&&G.lists[0]?(()=>{const cnt=L=>{const m={};L.units.forEach(e=>{const k=nm(e.key,R.units[e.key]);m[k]=(m[k]||0)+1;});return m;},A=cnt(G.lists[0].L),B=cnt(x.L),plus=[],minus=[];Object.keys(B).forEach(k=>{for(let n=0;n<B[k]-(A[k]||0);n++)plus.push(k);});Object.keys(A).forEach(k=>{for(let n=0;n<A[k]-(B[k]||0);n++)minus.push(k);});return `<div class="tags">Par rapport à la liste de départ : ${plus.length?'+ '+esc(plus.join(', ')):'aucun ajout'} · ${minus.length?'− '+esc(minus.join(', ')):'aucun retrait'}</div>`;})():''}</div>
       <div class="fc"><div class="meta"><span class="chip acc">${esc(nm(x.fk,F))}</span><span><span class="num">${x.spent}</span>/${G.lim} min</span><span><span class="num">${x.gas}</span>/${G.gasCap} gas</span><span>${x.res} ${resName(race)}/round</span></div>
       <div class="score-rows">
         ${scoreRow('Offensive',x.sO,'Dégâts attendus par round contre les unités adverses')}
@@ -1237,14 +1257,35 @@ function renderGen(){
         ${x.sy.creepSrc||x.sy.onCreepN?`<div class="tags">Creep : ${+x.sy.creepSrc.toFixed(1)} source${x.sy.creepSrc>1?'s':''} (couverture ${Math.round(x.sy.creepLevel*100)} %), ${x.sy.onCreepN} élément${x.sy.onCreepN>1?'s':''} avec bonus ON CREEP${x.creepB?` · bonus +${Math.round(x.creepB*100)} %`:''}</div>`:''}
         ${x.sy.stimN?`<div class="tags">Stimpack : ${x.sy.stimN} unité${x.sy.stimN>1?'s':''}, dégâts auto-infligés ${+x.sy.selfDmg.toFixed(1)} PV/round, soins ${+x.sy.healed.toFixed(1)} PV/round${x.sy.sustain<1?` (compensés à ${Math.round(x.sy.sustain*100)} %)`:' (compensés)'}</div>`:''}
       </div></div>
-      <ul class="tac-list">${x.L.creep?`<li><span class="nm">${esc(nm(x.L.creep,R.creep_cards[x.L.creep]))}</span><span class="tags">${R.creep_cards[x.L.creep].virus?'Virus':'Creep'}</span></li>`:''}${x.L.tactical.map(k=>`<li><span class="nm">${esc(nm(k,R.tactical_cards[k]))}</span><span class="num">${R.tactical_cards[k].gas_cost} gas</span></li>`).join('')}</ul>
-      <ul class="tac-list">${x.per.slice().sort((a,b)=>b.o-a.o).map(p=>`<li><span class="nm">${p.fav?'<span class="star on" aria-label="favorite">★</span> ':''}${esc(nm(p.e.key,p.u))} ×${p.c.models}${p.e.up.length?`<br><span class="tags">${esc(p.e.up.map(k=>abName(k,p.u.upgrades[k])).join(', '))}</span>`:''}</span><span class="tags">${esc(p.u.combat_role.split(' ').map(cap).join(' '))}</span></li>`).join('')}</ul>
-      <div class="fc"><button class="btn primary" data-act="gen-load" data-v="${i}">Charger dans la liste</button></div></article>`;}).join('')+`</div>`;
+      <div class="fc" style="padding-bottom:4px"><div><b>Unités (${x.per.length})</b> <span class="tags">· ${x.totSup} supply · ${x.spent} minéraux</span></div></div>
+      <ul class="tac-list gen-units">${x.per.slice().sort((a,b)=>b.o-a.o).map(p=>{const uc=p.c.mineral_cost+p.e.up.reduce((a,k)=>a+(((p.u.upgrades[k]||{}).mineral_cost||{})[String(p.c.models)]||0),0);return `<li><span class="nm">${p.e.kept?'<span class="tags">gardée · </span>':''}${p.fav?'<span class="star on" aria-label="favorite">★</span> ':''}<button type="button" class="nm" data-act="gen-info" data-kind="u" data-k="${esc(p.e.key)}" aria-haspopup="dialog" title="Voir la fiche de l’unité">${esc(nm(p.e.key,p.u))} ×${p.c.models}</button>${p.e.up.length?`<br><span class="tags" style="font-weight:400">${esc(p.e.up.map(k=>abName(k,p.u.upgrades[k])).join(', '))}</span>`:''}</span><span class="tags" style="text-align:right">${esc(p.u.combat_role.split(' ').map(cap).join(' '))}<br><span class="num">${uc}</span> min</span></li>`;}).join('')}</ul>
+      <div class="fc gen-cards" style="border-left:3px dashed currentColor;margin:10px 14px 12px;padding:4px 0 4px 10px"><div style="margin-bottom:4px"><b>Cartes</b> <span class="tags">· ${x.gas} / ${G.gasCap} gas</span></div><div style="display:flex;flex-wrap:wrap;align-items:center">${x.L.creep?`<span style="display:inline-flex;align-items:baseline;gap:6px;margin:3px 4px 3px 0;padding:3px 9px;border:1px solid currentColor;border-radius:999px;font-size:13px;opacity:.85;width:auto;flex:0 0 auto"><button type="button" class="nm" style="font-weight:500;background:none;border:0;box-shadow:none;padding:0;margin:0;color:inherit" data-act="gen-info" data-kind="c" data-k="${esc(x.L.creep)}" aria-haspopup="dialog" title="Voir la carte">${esc(nm(x.L.creep,R.creep_cards[x.L.creep]))}</button><span class="tags">${R.creep_cards[x.L.creep].virus?'Virus':'Creep'}</span></span>`:''}${x.L.tactical.map(k=>`<span style="display:inline-flex;align-items:baseline;gap:6px;margin:3px 4px 3px 0;padding:3px 9px;border:1px solid currentColor;border-radius:999px;font-size:13px;opacity:.85;width:auto;flex:0 0 auto"><button type="button" class="nm" style="font-weight:500;background:none;border:0;box-shadow:none;padding:0;margin:0;color:inherit" data-act="gen-info" data-kind="t" data-k="${esc(k)}" aria-haspopup="dialog" title="Voir la carte">${esc(nm(k,R.tactical_cards[k]))}</button><span class="tags">${R.tactical_cards[k].gas_cost} gas</span></span>`).join('')}</div></div>
+      <div class="fc"><button class="btn primary" data-act="gen-load" data-v="${i}">Charger dans la liste</button>${G.mode==='fac'?` <button class="btn" data-act="gen-var" data-v="${i}">Voir des variantes</button>`:''}</div></article>`;}).join('')+`</div>`;
+  if(G.mode==='fac'&&(G.missing||[]).length)h+=`<div class="gen-grid">${G.missing.map(m=>`<article class="panel gen-card"><header><h2>${esc(nm(m.fk,R.faction_cards[m.fk]))}</h2></header><div class="fc"><p class="hint">Pas possible : ${esc(m.why)}</p></div></article>`).join('')}</div>`;
   return h;
 }
 function scoreRow(l,v,t){return `<div class="srow" title="${esc(t)}"><span class="lbl">${l}</span><div class="bar"><i style="width:${Math.round(v*100)}%"></i></div><span class="num">${Math.round(v*100)}</span></div>`;}
+let genResFac=null;
+function genBaseOpts(){const g=genOpts();const R=DB.races[state.race];const hk=/^k:/.test(g.hero)?g.hero.slice(2):'';const okH=hk&&R.units[hk];
+  return {keepE:genKeepE(),r1s:genR1s(),opp:g.opp,oppFac:g.oppFac,minPct:g.minPct,roles:g.roles,useCol:g.useCol,favMode:g.favMode,divMode:g.divMode,style:g.style==='mix'?'bal':g.style,hero:okH?'always':(hk?'auto':g.hero),heroKey:okH?hk:'',maxCopies:+g.maxCopies};}
+function genWhyNot(o,fk){const R=DB.races[state.race],F=R.faction_cards[fk],ok=tags=>tags.every(t=>F.faction_tags.includes(t));
+  if(o.heroKey&&!ok(R.units[o.heroKey].faction_tags)){const fs=Object.keys(R.faction_cards).filter(k=>R.units[o.heroKey].faction_tags.every(t=>R.faction_cards[k].faction_tags.includes(t)));return `${nm(o.heroKey,R.units[o.heroKey])} demande ${fs.map(k=>nm(k,R.faction_cards[k])).join(' ou ')}.`;}
+  if(o.heroKey&&!(F.starting_army_slots||{}).HERO&&!Object.values(R.tactical_cards).some(t=>ok(t.faction_tags)&&(t.grants_army_slots||{}).HERO))return 'pas d’emplacement Héros avec cette Faction Card.';
+  const bad=o.keepE.filter(e=>!R.units[e.key]||!ok(R.units[e.key].faction_tags));if(bad.length)return `unité${bad.length>1?'s':''} gardée${bad.length>1?'s':''} interdite${bad.length>1?'s':''} avec cette Faction Card : ${bad.map(e=>nm(e.key,R.units[e.key])).join(', ')}.`;
+  return o.keepE.length?'aucune liste ne respecte les réglages avec les unités gardées (budget, emplacements, collection, rôles obligatoires).':'aucune liste ne respecte les réglages (budget minimum, rôles obligatoires, collection).';}
 function runGen(){if(genBusy)return;genBusy=true;render();
-  setTimeout(()=>{try{const g=genOpts();const hk=/^k:/.test(g.hero)?g.hero.slice(2):'';genRes=generate({opp:g.opp,oppFac:g.oppFac,allFac:g.allFac,minPct:g.minPct,roles:g.roles,useCol:g.useCol,favMode:g.favMode,divMode:g.divMode,style:g.style,hero:hk&&DB.races[state.race].units[hk]?'always':(/^k:/.test(g.hero)?'auto':g.hero),heroKey:hk&&DB.races[state.race].units[hk]?hk:'',maxCopies:+g.maxCopies});}catch(e){genRes=null;console.error(e);}genBusy=false;render();},30);}
+  setTimeout(()=>{try{const o=genBaseOpts(),R=DB.races[state.race],facs=Object.keys(R.faction_cards);
+    const run=facs.filter(fk=>!o.heroKey||R.units[o.heroKey].faction_tags.every(t=>R.faction_cards[fk].faction_tags.includes(t)));
+    const res=run.length?generate({...o,facs:run,pickFn:out=>run.map(fk=>out.find(x=>x.fk===fk))}):{lists:[],built:0,valid:0,race:state.race,r1s:o.r1s,keptN:o.keepE.length,prof:oppProfile(o.opp,o.oppFac||null),lim:limitOf(),gasCap:Math.floor(limitOf()*0.1)};
+    res.mode='fac';res.opts=o;res.missing=facs.filter(fk=>!res.lists.some(x=>x.fk===fk)).map(fk=>({fk,why:genWhyNot(o,fk)}));genRes=genResFac=res;}catch(e){genRes=null;console.error(e);}genBusy=false;render();},30);}
+function runVar(i){const F0=genResFac,x0=F0&&F0.lists[i];if(!x0||genBusy)return;genBusy=true;render();
+  setTimeout(()=>{try{const o=F0.opts;const core=x0.L.units.filter(e=>!e.kept).map(e=>({key:e.key,comp:e.comp,up:e.up.slice()}));
+    const res=generate({...o,facs:[x0.fk],core,base:x0,keepOrder:true,pickFn:(out,{gDiff,free})=>{
+      const base=out.find(x=>x.isBase)||out.find(x=>gDiff(free(x.L),free(x0.L))===0&&x.fk===x0.fk);const bL=free(x0.L);const sg=x=>x.L.units.map(e=>e.key+':'+e.comp).sort().join(',');const seen=new Set(base?[sg(base)]:[]);
+      const pk=(cond,n,th)=>{const r=[];for(const x of out){if(r.length>=n)break;if(x===base||seen.has(sg(x))||!cond(gDiff(bL,free(x.L))))continue;if(r.some(p=>gDiff(free(p.L),free(x.L))<th))continue;seen.add(sg(x));r.push(x);}return r;};
+      let ret=pk(d=>d>0&&d<0.5,2,0.01);let dif=pk(d=>d>=0.5,2,0.5);if(dif.length<2)dif=dif.concat(pk(d=>d>=0.5,2-dif.length,0.34));
+      if(base)base.vlab='Liste de départ';ret.forEach((x,j)=>x.vlab='Retouche '+(j+1));dif.forEach((x,j)=>x.vlab='Plus différente '+(j+1));return [base,...ret,...dif];}});
+    res.mode='var';res.opts=o;genRes=res;}catch(e){console.error(e);}genBusy=false;render();const bk=document.querySelector('[data-act="gen-back"]');if(bk){bk.scrollIntoView({block:'start'});window.scrollBy(0,-90);}},30);}
 function loadGen(i){const x=genRes&&genRes.lists[i];if(!x)return;const race=genRes.race;
   addSlot(race,{units:x.L.units.map(e=>({uid:state.nextUid++,key:e.key,comp:e.comp,up:e.up.slice()})),tactical:x.L.tactical.slice(),creep:x.L.creep},'Liste générée',x.fk);
   state.race=race;state.view='list';openSheets.clear();render();window.scrollTo(0,0);}
@@ -1294,6 +1335,10 @@ document.addEventListener('click',ev=>{
     case 'import':openImport();return;
     case 'fav':{const f=state.collection.favorites||(state.collection.favorites={});if(f[v])delete f[v];else f[v]=true;break;}
     case 'gen-run':runGen();return;
+    case 'gen-var':runVar(+v);return;
+    case 'gen-back':if(genResFac){genRes=genResFac;render();const gg=document.querySelector('.gen-grid');if(gg){gg.scrollIntoView({block:'start'});window.scrollBy(0,-90);}}return;
+    case 'gen-keep-all':{genOpts().keep=curList().units.map(e=>String(e.uid));save();render();return;}
+    case 'gen-keep-none':{genOpts().keep=[];save();render();return;}
     case 'gen-load':loadGen(+v);return;
     case 'col-step':{const bag=state.collection.units;const n=setCol(b.dataset.t,b.dataset.v,(bag[b.dataset.v]||0)+(+b.dataset.d));const inp=document.getElementById(`col-${b.dataset.t}-${b.dataset.v}`);if(inp)inp.value=n;refreshColTotals();return;}
     default:return;
@@ -1317,6 +1362,8 @@ document.addEventListener('change',ev=>{
       if(t.checked){if(!e.up.includes(k))e.up.push(k);}else e.up=e.up.filter(x=>x!==k&&(u.upgrades[x]||{}).requires_upgrade!==k);touch();break;}
     case 'mode':state.mode=t.value;break;
     case 'gen':{const g=genOpts(),k=t.dataset.v;if(k==='useCol')g.useCol=t.checked;else if(k==='allFac')g.allFac=t.value==='1';else if(k==='minPct')g.minPct=+t.value;else{g[k]=t.value;if(k==='opp')g.oppFac='';}break;}
+    case 'gen-mis':{const g=genOpts();if(t.value==='__draft__')g.useDraft=true;else{g.useDraft=false;state.misKey=t.value||'';}break;}
+    case 'gen-keep':{const g=genOpts(),ks=new Set((g.keep||[]).map(String));if(t.checked)ks.add(t.dataset.v);else ks.delete(t.dataset.v);g.keep=[...ks];break;}
     case 'gen-role':{const g=genOpts();g.roles=t.checked?[...new Set([...g.roles,t.dataset.v])]:g.roles.filter(r=>r!==t.dataset.v);break;}
     case 'col':{const n=setCol(t.dataset.t,t.dataset.v,+String(t.value).replace(/[^0-9]/g,''));t.value=n;refreshColTotals();return;}
     default:return;
@@ -2674,6 +2721,16 @@ function planDraftHTML(){
 openPlan = (function(orig){ return function(){ orig.apply(this, arguments);
   if (!compute().rows.length) return; const ob = document.querySelector('#pov-body .oppbox'); if (ob) ob.insertAdjacentHTML('afterend', planDraftHTML()); }; })(openPlan);
 document.addEventListener('click', ev => { const b = ev.target.closest('[data-act="plan-draft-mis"]'); if (!b) return; ev.stopPropagation(); state.misKey = b.dataset.v || ''; save(); openPlan(); }, true);
+/* ---------- générateur : noms d'unités et de cartes cliquables (fiche dans la fenêtre des cartes) ---------- */
+function openGenInfo(kind,k){const race=(typeof genRes!=='undefined'&&genRes&&genRes.race)||state.race,R=DB.races[race];
+  if(kind==='t'){if(race===state.race)openTac(k);return;}
+  const title=document.getElementById('tov-title'),body=document.getElementById('tov-body');
+  if(kind==='u'){const u=R.units[k];if(!u)return;title.textContent=nm(k,u);body.innerHTML=`<div class="sheet" style="overflow-x:auto">${unitSheet(u,race)}${renderUpgradesInfo(u)}</div>`;}
+  else if(kind==='c'){const c=R.creep_cards[k];if(!c)return;title.textContent=nm(k,c);
+    body.innerHTML=`<div class="meta"><span>${c.virus?'Carte Virus':'Creep Card'}</span>${c.gas_cost?`<span>${c.gas_cost} gas</span>`:''}</div><div class="sheet">${abilList(c.abilities||{},race)}</div>`;}
+  else return;
+  tov.hidden=false;document.getElementById('tov-close').focus();}
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-act="gen-info"]');if(!b)return;ev.preventDefault();ev.stopPropagation();openGenInfo(b.dataset.kind,b.dataset.k);},true);
 /* ---------- Fiche d'activation : une ligne par unité, une colonne par phase (A4 paysage, texte FR complet) ---------- */
 function activDoc(L, DB, TR){
   const R = DB.races[L.race]; if (!R) return null;
