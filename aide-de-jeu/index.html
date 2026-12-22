@@ -1413,6 +1413,7 @@ function renderGame(){
       <span class="pill">${LVLFR[lvl]}</span><span class="pill">Supply ${m.supply} +${m.per_round}/round</span><span class="pill">${m.game_length} rounds</span>${m.special_win_lead ? `<span class="pill warn">Victoire si +${m.special_win_lead} PV d’avance</span>` : (m.no_special_win ? '<span class="pill">Pas de victoire anticipée</span>' : '<span class="pill bad">Seuil de victoire anticipée à confirmer</span>')}</div>
     ${m.to_confirm ? `<div class="note warn" style="margin-top:10px"><span class="lbl">Carte incomplète</span>${m.to_confirm.map(esc).join('<br>')}</div>` : ''}
     ${draftHelpHTML()}
+    ${terrainHTML()}
     <div class="row" style="margin-top:12px">${gameStarted() ? '<button class="btn ghost" id="newGameSetup">Recommencer une nouvelle partie avec ces réglages</button>' : '<button class="btn ngo" id="newGameSetup">Commencer une nouvelle partie avec ces réglages</button>'}</div>
     <div class="row" style="margin-top:10px"><button class="btn" id="saveGame">Sauvegarder la partie</button><label class="btn" style="cursor:pointer">Reprendre une partie<input type="file" id="fileGame" accept=".json,application/json" hidden></label><span class="small muted">Pour la continuer sur un autre appareil ou un autre jour.</span></div>
     <div id="ngConfirm" hidden class="note warn" style="margin-top:8px">Le round, les PV, le journal et l’état des unités repartent à zéro. <button class="btn" id="ngYes">Oui, commencer</button> <button class="btn ghost" id="ngNo">Non</button></div></div>
@@ -6016,7 +6017,7 @@ function draftHelpHTML(){
     <p class="small muted" style="margin:6px 0 0">Source : guide officiel de jeu organisé (Organised Play v1.0, page 9).</p></details>`;
 }
 /* ================= version de l'app, en bas de l'onglet Règles (remplie au build) ================= */
-var APP_VERSION = '2026-12-20b';
+var APP_VERSION = '2026-12-22a';
 (function(){ const _rr = renderRules; renderRules = function(){ return _rr.apply(this, arguments) + `<p class="small muted appver" style="text-align:center;margin:18px 0 6px">Aide de jeu · version ${APP_VERSION} · base v${esc(DB.metadata.database_version)}</p>`; }; })();
 /* ================= fenêtre d'unité : garder la position et les replis ouverts autour d'un paiement ================= */
 var T_KEEP = null;
@@ -6381,6 +6382,160 @@ document.addEventListener('click', e => {
   const [s, k, n] = t.dataset.claim.split('|'); S.claimEnd = S.claimEnd || {}; const o = S.claimEnd[s] = S.claimEnd[s] || {};
   o[k] = Math.max(0, Math.min(5, (o[k] || 0) + (+n))); save(); render();
 });
+/* ================= générateur de terrain (décors Lost Temple + rampe) ================= */
+/* Placement aléatoire en symétrie centrale. Distances (choix de l'utilisateur, pas des règles officielles) :
+   plus de 3" des marqueurs, plus de 6" des bords de table, au plus 2 décors collés ensemble.
+   Dimensions estimées d'après des cartes communautaires (grille de 6"). Tout est gardé dans U (préférences). */
+var TERR_T_ = null; /* fonctions (hissées) : le premier rendu peut avoir lieu avant ce fichier */
+function terrTypes(){ return TERR_T_ || (TERR_T_ = {
+  wallL:   {fr:'Mur en L', size:2, kind:'wall', stock:4, rects:[[-3.5,-1.75,7,1],[2.5,-1.75,1,3.5]]},
+  wallLong:{fr:'Mur long', size:2, kind:'wall', stock:2, rects:[[-3.5,-0.5,7,1]]},
+  wallMid: {fr:'Mur moyen', size:2, kind:'wall', stock:2, rects:[[-2.5,-0.5,5,1]]},
+  wallShort:{fr:'Mur court', size:2, kind:'wall', stock:4, rects:[[-1.5,-0.5,3,1]]},
+  shrub:   {fr:'Touffe d’herbe', size:2, kind:'shrub', stock:8, rects:[[-1.5,-0.5,3,1]]},
+  head:    {fr:'Tête de statue', size:1, kind:'s1', stock:2, rects:[[-1,-1,2,2]]},
+  obelisk: {fr:'Obélisque', size:1, kind:'s1', stock:2, rects:[[-1,-1,2,2]]},
+  shard:   {fr:'Éclat de statue', size:1, kind:'s1', stock:2, rects:[[-1,-1,2,2]]},
+  banner:  {fr:'Bannière protoss', size:1, kind:'s1', stock:2, rects:[[-1,-1,2,2]]},
+  geyser:  {fr:'Geyser de vespene', size:1, kind:'s1', stock:2, rects:[[-1.5,-1.25,3,2.5]]},
+  ramp:    {fr:'Rampe', size:3, kind:'ramp', stock:1, rects:[[-8,-4,12,8],[4,-2,4,4]]}
+}); }
+function terrCol(k){ return {wall:'#e0782f', shrub:'#a24fd6', s1:'#25b9cc', ramp:'#3cbf55'}[k]; }
+function terrOpt(){ U.terr = U.terr || {}; const o = U.terr; if (!o.stock){ o.stock = {}; Object.keys(terrTypes()).forEach(k => o.stock[k] = terrTypes()[k].stock); }
+  if (o.nStd == null) o.nStd = o.n || 16; if (o.nSk == null) o.nSk = 10; if (o.rand == null) o.rand = false; return o; }
+/* nombre de pièces par format : Standard 16, Skirmish 10 par défaut */
+function terrNKey(){ return mission().level === 'SKIRMISH' ? 'nSk' : 'nStd'; }
+/* géométrie : un rectangle orienté = centre, demi-côtés, angle */
+function terrObbs(p){ const t = terrTypes()[p.t], a = p.a * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  return t.rects.map(([lx, ly, w, h]) => { const mx = lx + w/2, my = ly + h/2; return {x:p.x + mx*c - my*s, y:p.y + mx*s + my*c, hw:w/2, hh:h/2, c, s}; }); }
+function obbCorners(o){ return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([i, j]) => [o.x + i*o.hw*o.c - j*o.hh*o.s, o.y + i*o.hw*o.s + j*o.hh*o.c]); }
+function obbHit(A, B, g){ /* vrai si les deux rectangles sont à moins de g pouces (g = 0 : chevauchement) */
+  const a = {...A, hw:A.hw + g/2, hh:A.hh + g/2}, b = {...B, hw:B.hw + g/2, hh:B.hh + g/2};
+  const ca = obbCorners(a), cb = obbCorners(b), axes = [[a.c, a.s], [-a.s, a.c], [b.c, b.s], [-b.s, b.c]];
+  return axes.every(([ux, uy]) => { const pa = ca.map(([x, y]) => x*ux + y*uy), pb = cb.map(([x, y]) => x*ux + y*uy);
+    return Math.max(...pa) > Math.min(...pb) + 1e-6 && Math.max(...pb) > Math.min(...pa) + 1e-6; }); }
+function ptObb(px, py, o){ const dx = px - o.x, dy = py - o.y, lx = dx*o.c + dy*o.s, ly = -dx*o.s + dy*o.c;
+  return Math.hypot(Math.max(Math.abs(lx) - o.hw, 0), Math.max(Math.abs(ly) - o.hh, 0)); }
+function pHit(P, Q, g){ return terrObbs(P).some(a => terrObbs(Q).some(b => obbHit(a, b, g))); }
+var TERR_JOIN = 2; /* deux décors à moins de 2" l'un de l'autre forment un même décor */
+/* zones de déploiement : bandes de 6" le long de chaque morceau de bord d'entrée (les L sont des unions de bandes) */
+function terrZones(d){ const [W, H] = d.size, z = [];
+  Object.values(d.edges || {}).forEach(segs => segs.forEach(([sd, a, b]) => {
+    const r = sd === 'T' ? [a, 0, b, 6] : sd === 'B' ? [a, H - 6, b, H] : sd === 'L' ? [0, a, 6, b] : [W - 6, a, W, b];
+    z.push({x:(r[0] + r[2]) / 2, y:(r[1] + r[3]) / 2, hw:(r[2] - r[0]) / 2, hh:(r[3] - r[1]) / 2, c:1, s:0}); }));
+  return z; }
+function terrOk(p, placed, W, H, mk){
+  const ob = terrObbs(p), zn = terrZones(deploy());
+  if (ob.some(o => obbCorners(o).some(([x, y]) => x <= 3 || y <= 3 || x >= W - 3 || y >= H - 3))) return false; /* plus de 3" des bords */
+  if (ob.some(o => zn.some(z => obbHit(o, z, 0)))) return false; /* jamais dans une zone de déploiement */
+  if (p.t !== 'ramp' && mk.some(m => ob.some(o => ptObb(m.x, m.y, o) <= 3))) return false; /* la rampe peut porter un marqueur */
+  const near = [];
+  for (const q of placed){ if (pHit(p, q, 0)) return false; if (pHit(p, q, TERR_JOIN)) near.push(q); }
+  if (near.length > 1) return false;
+  if (near.length === 1 && placed.some(r => r !== near[0] && pHit(near[0], r, TERR_JOIN))) return false;
+  return true;
+}
+function twinOf(p, W, H){ return {...p, x:W - p.x, y:H - p.y, a:(p.a + 180) % 360}; }
+function terrGenerate(){
+  const o = terrOpt(), d = deploy(), [W, H] = d.size, mk = (S.markers || []).filter(m => !m.removed).map(m => ({x:m.x, y:m.y}));
+  const old = (o.map && o.map.dep === d.name) ? o.map.pieces.filter(p => p.lock) : [];
+  let N = Math.max(1, +o[terrNKey()] || 16); if (o.rand) N = Math.max(1, N - 2 + Math.floor(Math.random() * 5));
+  const owned = Object.fromEntries(Object.keys(terrTypes()).map(k => [k, Math.max(0, +o.stock[k] || 0)]));
+  old.forEach(p => owned[p.t] = Math.max(0, owned[p.t] - 1));
+  const placed = old.map(p => ({...p})), notes = [];
+  let left = N - placed.length;
+  const rampsLocked = placed.filter(p => p.t === 'ramp').length, centreTaken = placed.some(p => p.t === 'ramp' && p.centre);
+  /* rampes : nombre impair → une rampe au centre ; nombre pair → aucune, ou deux en paire (si 2 rampes possédées) */
+  if (left > 0 && left % 2 === 1){
+    let ok = false;
+    if (owned.ramp >= 1 && !centreTaken) for (const a of [0,90,180,270].sort(() => Math.random() - 0.5)){
+      const p = {t:'ramp', x:W/2, y:H/2, a, centre:true}; if (terrOk(p, placed, W, H, mk)){ placed.push(p); owned.ramp--; ok = true; break; } }
+    if (!ok) notes.push(owned.ramp >= 1 && !centreTaken ? 'La rampe ne tient pas au centre : tirage sans rampe centrale.' : 'Pas de rampe disponible : une pièce de moins.');
+    left--;
+  }
+  const pool = [];
+  Object.keys(terrTypes()).forEach(k => { for (let i = 0; i < Math.floor(owned[k] / 2); i++) pool.push(k); });
+  { const ri = pool.indexOf('ramp'); if (ri >= 0) pool.splice(ri, 1); }
+  const base = placed.slice(); let best = null;
+  for (let tr = 0; tr < 30; tr++){ /* plusieurs essais complets : on garde celui qui place le plus de pièces */
+    const pl = base.slice(), pq = pool.slice().sort(() => Math.random() - 0.5);
+    if (owned.ramp >= 2 && rampsLocked === 0 && Math.random() < 0.5) pq.unshift('ramp');
+    let pr = Math.floor(left / 2);
+    for (const t of pq){
+      if (pr <= 0) break; let done = false;
+      for (let k = 0; k < 400 && !done; k++){
+        const step = n => 3 + 3 * Math.floor(Math.random() * (Math.floor((n - 6) / 3) + 1)); /* centres sur des multiples de 3" */
+        const p = {t, x:step(W), y:step(H), a:90 * Math.floor(Math.random() * 4)}, q = twinOf(p, W, H);
+        if (!terrOk(p, pl, W, H, mk)) continue; pl.push(p);
+        if (!terrOk(q, pl, W, H, mk)){ pl.pop(); continue; }
+        pl.push(q); done = true;
+      }
+      if (done) pr--;
+    }
+    if (!best || pr < best.pr) best = {pl, pr};
+    if (pr === 0) break;
+  }
+  placed.length = 0; placed.push(...best.pl); const pairs = best.pr;
+  if (pairs > 0) notes.push(`${pairs * 2} pièces n’ont pas trouvé de place : stock ou place insuffisants avec ces distances.`);
+  placed.forEach((p, i) => { p.n = i + 1; });
+  placed.forEach(p => { if (p.centre) { p.tw = null; return; } const q = placed.find(r => r !== p && r.t === p.t && Math.abs(r.x - (W - p.x)) < 1e-6 && Math.abs(r.y - (H - p.y)) < 1e-6); p.tw = q ? q.n : null; });
+  o.map = {dep:d.name, pieces:placed, n:N, notes};
+  saveU(); render();
+}
+function terrSVG(){
+  const o = terrOpt(), base = mapSVG(), d = deploy(), sc = 10, pad = 14, X = v => pad + v*sc;
+  if (!o.map || o.map.dep !== d.name) return base;
+  let g = '';
+  o.map.pieces.forEach(p => { const t = terrTypes()[p.t], col = terrCol(t.kind);
+    const polys = terrObbs(p).map((ob, j) => `<polygon points="${obbCorners(ob).map(([x, y]) => X(x).toFixed(1) + ',' + X(y).toFixed(1)).join(' ')}" fill="${col}" fill-opacity="${t.kind === 'ramp' && j === 1 ? 0.45 : 0.85}" stroke="${p.lock ? '#fff' : '#000'}" stroke-width="${p.lock ? 3 : 1}"/>`).join('');
+    const c = terrObbs(p)[0];
+    g += `<g data-tpiece="${p.n}" style="cursor:pointer">${polys}<text x="${X(p.x)}" y="${X(p.y) + 4}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff" stroke="#000" stroke-width="2.5" paint-order="stroke" font-family="var(--f-mono)">${p.n}</text></g>`; });
+  const i = base.indexOf('<g opacity="');
+  return i >= 0 ? base.slice(0, i) + g + base.slice(i) : base.replace('</svg>', g + '</svg>');
+}
+function terrainHTML(){
+  const o = terrOpt(), d = deploy(), M = o.map && o.map.dep === d.name ? o.map : null;
+  const leg = M ? M.pieces.map(p => { const t = terrTypes()[p.t]; return `<li><b>${p.n}</b> · ${esc(t.fr)} · Size ${t.size}${p.centre ? ' · au centre' : (p.tw ? ` · jumelle du ${p.tw}` : '')}${p.lock ? ' · <b>verrouillée</b>' : ''}</li>`; }).join('') : '';
+  const stockRows = Object.keys(terrTypes()).map(k => `<label class="small" style="display:inline-flex;gap:6px;align-items:center;margin:3px 10px 3px 0">${esc(terrTypes()[k].fr)} <input type="number" min="0" max="20" value="${o.stock[k]}" data-terrstock="${k}" style="width:56px"></label>`).join('');
+  return `<details class="capsub terrbox" style="margin-top:12px" ${o.open === false ? '' : 'open'}><summary>Générer le terrain (décors à poser)</summary>
+    <p class="small muted" style="margin:6px 0">Placement en symétrie centrale, d’après la carte de déploiement ${esc(d.name)}. Pièces parallèles aux bords, centres tous les 3". Rien dans les zones de déploiement (6" le long des bords d’entrée), plus de 3" des autres bords et des marqueurs (sauf la rampe, qui peut porter un marqueur), au plus 2 décors collés ensemble. Un nombre impair met une rampe au centre. Appuie sur une pièce du plan pour la verrouiller avant un nouveau tirage.</p>
+    <div class="row" style="flex-wrap:wrap;gap:8px;align-items:center"><label class="small">Nombre de pièces (${mission().level === 'SKIRMISH' ? 'Skirmish' : 'Standard'}) <input type="number" min="1" max="40" value="${o[terrNKey()]}" data-terr="n" style="width:64px"></label>
+      <label class="small"><input type="checkbox" data-terr="rand" ${o.rand ? 'checked' : ''}> Nombre au hasard (±2)</label>
+      <button class="btn ngo" data-terract="gen">${M ? 'Nouveau tirage' : 'Générer le terrain'}</button>
+      ${M && M.pieces.some(p => p.lock) ? '<button class="btn ghost" data-terract="unlock">Tout déverrouiller</button>' : ''}
+      ${M ? '<button class="btn ghost" data-terract="png">Enregistrer l’image</button>' : ''}</div>
+    ${M ? `${(M.notes || []).map(n => `<div class="note warn" style="margin-top:8px">${esc(n)}</div>`).join('')}<div id="terrMap" style="margin-top:8px">${terrSVG()}</div>
+      <p class="small muted" style="margin:4px 0">${M.pieces.length} pièce${M.pieces.length > 1 ? 's' : ''} · <span style="color:${terrCol('wall')}">■</span> murs (Size 2) · <span style="color:${terrCol('shrub')}">■</span> herbes (Size 2) · <span style="color:${terrCol('s1')}">■</span> petites pièces (Size 1) · <span style="color:${terrCol('ramp')}">■</span> rampe (Size 3, partie claire = pente) · grille de 6"</p>
+      <ul class="small" style="columns:2 220px;column-gap:28px;margin:4px 0 0;padding-left:18px">${leg}</ul>` : (o.map ? '<p class="small muted">Le dernier plan était pour une autre carte de déploiement : lance un nouveau tirage.</p>' : '')}
+    <details style="margin-top:8px"><summary class="small">Mon stock de décors</summary><div style="margin-top:6px">${stockRows}</div>
+      <p class="small muted" style="margin:4px 0 0">Par défaut : 2 boîtes Lost Temple et 1 rampe. Les dimensions sont estimées d’après des cartes de la communauté.</p></details></details>`;
+}
+function terrPNG(){
+  const svg = document.querySelector('#terrMap svg'); if (!svg) return;
+  const cs = getComputedStyle(document.documentElement);
+  let s = new XMLSerializer().serializeToString(svg).replace(/var\((--[a-z0-9-]+)\)/g, (m, v) => cs.getPropertyValue(v).trim() || '#888');
+  if (!/xmlns=/.test(s)) s = s.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+  const vb = svg.viewBox.baseVal, img = new Image(), k = 2;
+  img.onload = () => { const c = document.createElement('canvas'); c.width = vb.width * k; c.height = vb.height * k; const x = c.getContext('2d');
+    x.fillStyle = cs.getPropertyValue('--surface').trim() || '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+    c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'terrain-' + deploy().name.replace(/[^A-Za-z0-9]+/g, '-') + '.png'; document.body.appendChild(a); a.click(); a.remove(); }); };
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-terract]'); if (b){ const o = terrOpt();
+    if (b.dataset.terract === 'gen') terrGenerate();
+    else if (b.dataset.terract === 'unlock'){ if (o.map) o.map.pieces.forEach(p => p.lock = false); saveU(); render(); }
+    else if (b.dataset.terract === 'png') terrPNG();
+    return; }
+  const g = e.target.closest('[data-tpiece]'); if (g){ const o = terrOpt(); if (!o.map) return; const p = o.map.pieces.find(x => x.n === +g.dataset.tpiece); if (!p) return;
+    p.lock = !p.lock; const q = p.tw && o.map.pieces.find(x => x.n === p.tw); if (q) q.lock = p.lock; saveU(); render(); }
+});
+document.addEventListener('change', e => { const t = e.target, o = terrOpt();
+  if (t.dataset.terr === 'n'){ o[terrNKey()] = Math.max(1, Math.min(40, +t.value || 16)); saveU(); }
+  else if (t.dataset.terr === 'rand'){ o.rand = t.checked; saveU(); }
+  else if (t.dataset.terrstock){ o.stock[t.dataset.terrstock] = Math.max(0, Math.min(20, +t.value || 0)); saveU(); }
+});
+document.addEventListener('toggle', e => { const t = e.target; if (t.classList && t.classList.contains('terrbox')){ terrOpt().open = t.open; saveU(); } }, true);
 </script>
 <script>
 /* ---------- fiche d'activation (aide de jeu) ---------- */
