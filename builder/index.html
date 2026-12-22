@@ -680,7 +680,7 @@ function missionChips(pool){const r=missionRounds(5);
 /* ---------- header ---------- */
 function renderHeader(){
   document.getElementById('app').dataset.race=state.race;
-  {const sb=document.getElementById('sub');sb.textContent=`App 2026-12-20b · base v${DB.metadata.database_version}`;const s2=document.createElement('span');s2.className='sub2';s2.textContent=`coûts ${DB.metadata.cost_table_version} · familles v${FAM.version}`;sb.appendChild(s2);}
+  {const sb=document.getElementById('sub');sb.textContent=`App 2026-12-22a · base v${DB.metadata.database_version}`;const s2=document.createElement('span');s2.className='sub2';s2.textContent=`coûts ${DB.metadata.cost_table_version} · familles v${FAM.version}`;sb.appendChild(s2);}
   document.getElementById('races').innerHTML=RACES.map(r=>`<button role="tab" class="r-${r}" aria-selected="${state.race===r}" data-act="race" data-v="${r}">${RLABEL[r]}</button>`).join('');
   document.getElementById('views').innerHTML=[['list','Liste'],['gen','Générer'],['collection','Collection']].map(([v,l])=>`<button role="tab" aria-selected="${state.view===v}" data-act="view" data-v="${v}">${l}</button>`).join('');
 }
