@@ -6017,7 +6017,7 @@ function draftHelpHTML(){
     <p class="small muted" style="margin:6px 0 0">Source : guide officiel de jeu organisé (Organised Play v1.0, page 9).</p></details>`;
 }
 /* ================= version de l'app, en bas de l'onglet Règles (remplie au build) ================= */
-var APP_VERSION = '2026-12-22a';
+var APP_VERSION = '2026-12-22b';
 (function(){ const _rr = renderRules; renderRules = function(){ return _rr.apply(this, arguments) + `<p class="small muted appver" style="text-align:center;margin:18px 0 6px">Aide de jeu · version ${APP_VERSION} · base v${esc(DB.metadata.database_version)}</p>`; }; })();
 /* ================= fenêtre d'unité : garder la position et les replis ouverts autour d'un paiement ================= */
 var T_KEEP = null;
@@ -6424,13 +6424,36 @@ function terrZones(d){ const [W, H] = d.size, z = [];
     const r = sd === 'T' ? [a, 0, b, 6] : sd === 'B' ? [a, H - 6, b, H] : sd === 'L' ? [0, a, 6, b] : [W - 6, a, W, b];
     z.push({x:(r[0] + r[2]) / 2, y:(r[1] + r[3]) / 2, hw:(r[2] - r[0]) / 2, hh:(r[3] - r[1]) / 2, c:1, s:0}); }));
   return z; }
+/* deux pièces qui se touchent (moins de 2") : seulement bout à bout dans le même alignement,
+   ou en angle entre deux murs (bout contre bout à 90°). Jamais le long d'un flanc, jamais au milieu d'un mur, jamais contre la rampe. */
+function terrBoxes(p){ return terrObbs(p).map(o => { const cs = obbCorners(o), xs = cs.map(c => c[0]), ys = cs.map(c => c[1]);
+  const b = {x0:Math.min(...xs), x1:Math.max(...xs), y0:Math.min(...ys), y1:Math.max(...ys)}; b.w = b.x1 - b.x0; b.h = b.y1 - b.y0;
+  b.dir = Math.abs(b.w - b.h) < 1e-6 ? 'sq' : (b.w > b.h ? 'h' : 'v'); b.cx = (b.x0 + b.x1) / 2; b.cy = (b.y0 + b.y1) / 2; return b; }); }
+function boxGap(a, b){ return Math.hypot(Math.max(0, a.x0 - b.x1, b.x0 - a.x1), Math.max(0, a.y0 - b.y1, b.y0 - a.y1)); }
+function terrJoinOk(p, q){
+  const tp = terrTypes()[p.t], tq = terrTypes()[q.t]; if (tp.kind === 'ramp' || tq.kind === 'ramp') return false;
+  const E = 1e-6, sepX = (a, b) => a.x1 <= b.x0 + E || b.x1 <= a.x0 + E, sepY = (a, b) => a.y1 <= b.y0 + E || b.y1 <= a.y0 + E;
+  const inline = (a, b) => { /* prolongement : même axe, bout à bout */
+    const ax = a.dir === 'sq' ? b.dir : a.dir, bx = b.dir === 'sq' ? a.dir : b.dir;
+    if (ax === 'sq') return (Math.abs(a.cy - b.cy) < 1e-3 && sepX(a, b)) || (Math.abs(a.cx - b.cx) < 1e-3 && sepY(a, b));
+    if (ax !== bx) return false;
+    return ax === 'h' ? Math.abs(a.cy - b.cy) < 1e-3 && sepX(a, b) : Math.abs(a.cx - b.cx) < 1e-3 && sepY(a, b); };
+  const corner = (a, b) => { /* angle entre deux murs : chaque pièce touchée par son extrémité */
+    if (tp.kind !== 'wall' || tq.kind !== 'wall') return false;
+    const [h, v] = a.dir === 'h' && b.dir === 'v' ? [a, b] : a.dir === 'v' && b.dir === 'h' ? [b, a] : [null, null]; if (!h) return false;
+    const atEndH = v.x0 >= h.x1 - 1 - E || v.x1 <= h.x0 + 1 + E, atEndV = h.y0 >= v.y1 - 1 - E || h.y1 <= v.y0 + 1 + E;
+    return atEndH && atEndV; };
+  const A = terrBoxes(p), B = terrBoxes(q); let any = false;
+  for (const a of A) for (const b of B){ if (boxGap(a, b) >= TERR_JOIN) continue; any = true; if (!inline(a, b) && !corner(a, b)) return false; }
+  return any;
+}
 function terrOk(p, placed, W, H, mk){
   const ob = terrObbs(p), zn = terrZones(deploy());
   if (ob.some(o => obbCorners(o).some(([x, y]) => x <= 3 || y <= 3 || x >= W - 3 || y >= H - 3))) return false; /* plus de 3" des bords */
   if (ob.some(o => zn.some(z => obbHit(o, z, 0)))) return false; /* jamais dans une zone de déploiement */
   if (p.t !== 'ramp' && mk.some(m => ob.some(o => ptObb(m.x, m.y, o) <= 3))) return false; /* la rampe peut porter un marqueur */
   const near = [];
-  for (const q of placed){ if (pHit(p, q, 0)) return false; if (pHit(p, q, TERR_JOIN)) near.push(q); }
+  for (const q of placed){ if (pHit(p, q, 0)) return false; if (pHit(p, q, TERR_JOIN)){ if (!terrJoinOk(p, q)) return false; near.push(q); } }
   if (near.length > 1) return false;
   if (near.length === 1 && placed.some(r => r !== near[0] && pHit(near[0], r, TERR_JOIN))) return false;
   return true;
@@ -6498,7 +6521,7 @@ function terrainHTML(){
   const leg = M ? M.pieces.map(p => { const t = terrTypes()[p.t]; return `<li><b>${p.n}</b> · ${esc(t.fr)} · Size ${t.size}${p.centre ? ' · au centre' : (p.tw ? ` · jumelle du ${p.tw}` : '')}${p.lock ? ' · <b>verrouillée</b>' : ''}</li>`; }).join('') : '';
   const stockRows = Object.keys(terrTypes()).map(k => `<label class="small" style="display:inline-flex;gap:6px;align-items:center;margin:3px 10px 3px 0">${esc(terrTypes()[k].fr)} <input type="number" min="0" max="20" value="${o.stock[k]}" data-terrstock="${k}" style="width:56px"></label>`).join('');
   return `<details class="capsub terrbox" style="margin-top:12px" ${o.open === false ? '' : 'open'}><summary>Générer le terrain (décors à poser)</summary>
-    <p class="small muted" style="margin:6px 0">Placement en symétrie centrale, d’après la carte de déploiement ${esc(d.name)}. Pièces parallèles aux bords, centres tous les 3". Rien dans les zones de déploiement (6" le long des bords d’entrée), plus de 3" des autres bords et des marqueurs (sauf la rampe, qui peut porter un marqueur), au plus 2 décors collés ensemble. Un nombre impair met une rampe au centre. Appuie sur une pièce du plan pour la verrouiller avant un nouveau tirage.</p>
+    <p class="small muted" style="margin:6px 0">Placement en symétrie centrale, d’après la carte de déploiement ${esc(d.name)}. Pièces parallèles aux bords, centres tous les 3". Rien dans les zones de déploiement (6" le long des bords d’entrée), plus de 3" des autres bords et des marqueurs (sauf la rampe, qui peut porter un marqueur), au plus 2 décors collés ensemble, seulement bout à bout ou en angle entre deux murs, rien contre la rampe. Un nombre impair met une rampe au centre. Appuie sur une pièce du plan pour la verrouiller avant un nouveau tirage.</p>
     <div class="row" style="flex-wrap:wrap;gap:8px;align-items:center"><label class="small">Nombre de pièces (${mission().level === 'SKIRMISH' ? 'Skirmish' : 'Standard'}) <input type="number" min="1" max="40" value="${o[terrNKey()]}" data-terr="n" style="width:64px"></label>
       <label class="small"><input type="checkbox" data-terr="rand" ${o.rand ? 'checked' : ''}> Nombre au hasard (±2)</label>
       <button class="btn ngo" data-terract="gen">${M ? 'Nouveau tirage' : 'Générer le terrain'}</button>
